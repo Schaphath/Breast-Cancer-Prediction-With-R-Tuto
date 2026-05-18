@@ -1,0 +1,124 @@
+## Chapitre 2 : Le machine learning en quelques mots
+
+### Introduction
+
+L’objectif du *machine learning* est d’entraîner un modèle capable de prédire correctement une **classe** (problème de classification) ou une **valeur numérique** (problème de régression).\
+En résumé, tout l’enjeu du machine learning consiste à **réduire les erreurs de prédiction** et à rapprocher le plus possible les sorties du modèle de la réalité observée.
+
+Mais comment juger de la qualité d’un modèle ? C’est à ce moment que les **métriques de performance** entrent en jeu. Elles permettent de savoir si le modèle fonctionne correctement, d’identifier ses faiblesses et de guider son amélioration.
+
+Dans ce domaine, les langages **R** et **Python** sont les plus utilisés. Dans ce document, nous travaillerons avec **R** et sa célèbre bibliothèque **tidymodels** pour entraîner des modèles de machine learning.\
+Nous expliquerons pas à pas les différentes étapes, les métriques essentielles et les bonnes pratiques.
+
+Notre objectif est de vous rendre autonomes dans la construction de modèles robustes et reproductibles avec R.
+
+### Les métriques que tout data scientist doit maîtriser
+
+Évaluer un modèle de machine learning ne se limite pas à constater s’il “marche” ou non. Les **métriques de performance** sont des outils indispensables pour :
+
+-   mesurer la qualité des prédictions,
+-   comparer plusieurs modèles,
+-   guider les améliorations.
+
+Elles diffèrent selon le type de problème : **classification** (prédire une classe) ou **régression** (prédire une valeur numérique).
+
+#### Les métriques pour la classification
+
+La classification consiste à prédire une **catégorie** (par exemple : malade vs sain, spam vs non-spam). Les métriques suivantes permettent d’évaluer la qualité des prédictions :
+
+-   Accuracy (Exactitude)
+
+    -   *Pourquoi* : mesure la proportion de prédictions correctes.
+    -   *Quand* : utile si les classes sont équilibrées.
+
+-   Precision (Précision)
+
+    -   *Pourquoi* : indique la proportion de prédictions positives correctes.
+    -   *Quand* : utile quand le coût d’un faux positif est élevé (ex. diagnostic médical).
+
+-   Recall (Rappel / Sensibilité)
+
+    -   *Pourquoi* : mesure la proportion de vrais positifs détectés.
+    -   *Quand* : essentiel quand il faut minimiser les faux négatifs (ex. détection de fraude).
+
+-   F1-Score
+
+    -   *Pourquoi* : combine précision et rappel en une seule métrique.
+    -   *Quand* : recommandé quand les classes sont déséquilibrées et qu’il faut un compromis.
+
+-   ROC AUC (Area Under the Curve)
+
+    -   *Pourquoi* : évalue la capacité du modèle à distinguer les classes.
+    -   *Quand* : utile pour comparer plusieurs modèles indépendamment du seuil de décision.
+
+-   Matrice de confusion
+
+    -   *Pourquoi* : donne une vision détaillée des erreurs (faux positifs, faux négatifs).
+
+    -   *Quand* : indispensable pour comprendre la nature des erreurs du modèle.
+
+#### Les métriques pour la régression
+
+La régression consiste à prédire une **valeur numérique** (par exemple : prix d’une maison, température). Les métriques suivantes permettent d’évaluer la précision des prédictions :
+
+-   Mean Absolute Error (MAE)
+
+    -   *Pourquoi* : mesure l’erreur moyenne en valeur absolue.
+    -   *Quand* : utile pour interpréter directement l’écart moyen entre prédiction et réalité.
+
+-   Mean Squared Error (MSE)
+
+    -   *Pourquoi* : pénalise fortement les grandes erreurs.
+    -   *Quand* : recommandé si les grosses erreurs sont particulièrement problématiques.
+
+-   Root Mean Squared Error (RMSE)
+
+    -   *Pourquoi* : racine carrée du MSE, exprimée dans la même unité que la variable cible.
+    -   *Quand* : pratique pour interpréter l’erreur dans le contexte des données.
+
+-   R² (Coefficient de détermination)
+
+    -   *Pourquoi* : indique la proportion de variance expliquée par le modèle.
+    -   *Quand* : utile pour juger la qualité globale d’un modèle de régression.
+
+En sommes, les métriques sont la **boussole du data scientist** : elles permettent de savoir si un modèle est fiable, de comparer plusieurs approches et d’orienter les améliorations.
+
+### Présentation de tidymodels
+
+tidymodels est un écosystème de packages R conçu pour faciliter la création, l’entraînement et l’évaluation de modèles de machine learning.
+
+Il repose sur la philosophie du tidyverse : cohérence syntaxique, modularité et reproductibilité. Importance de tidymodels pour le machine learning
+
+-   Cohérence : une interface unifiée pour différents algorithmes (régression, classification, arbres, réseaux, etc.).
+-   Reproductibilité : workflows clairs et traçables, adaptés aux projets collaboratifs.
+-   Flexibilité : intégration avec d’autres packages R (dplyr, ggplot2, recipes, etc.).
+-   Bonne pratique : encourage la séparation des étapes (prétraitement, modélisation, évaluation).
+-   Évolutivité : permet de passer d’expérimentations simples à des pipelines complexes, tout en gardant une logique uniforme.
+
+Avec ses multiples [algorithmes](https://www.tidymodels.org/find/parsnip/), tidymodels est une boîte à outils moderne qui simplifie et standardise le machine learning dans R, rendant les projets plus robustes et reproductibles.
+
+Pour apprendre plus, consultez ce [lien](https://www.tidymodels.org/).
+
+### Cycle de vie d’un projet de machine learning
+
+Un projet de machine learning suit généralement un cycle de vie structuré. Comprendre ce cycle est essentiel pour garantir la qualité et la pertinence des modèles produits.
+
+Étapes principales :
+
+1.  Définition du problème
+
+2.  Collecte des données (Data collection)
+
+3.  Exploration de données (EDA)
+
+4.  Nettoyage des données (Data cleaning)
+
+5.  Sélection des variables explicatives (Feature selection)
+
+6.  Modélisation (Modeling)
+
+7.  Déploiement (Deployment)
+
+![Machine Learning Life-Cycle *(Image google)*](images/circle_ml.png){fig-align="center" width="550"}
+
+Dans la suite, nous montrerons étape par étape comment entrainer un modèle de machine learning avec le package **tidymodels**.

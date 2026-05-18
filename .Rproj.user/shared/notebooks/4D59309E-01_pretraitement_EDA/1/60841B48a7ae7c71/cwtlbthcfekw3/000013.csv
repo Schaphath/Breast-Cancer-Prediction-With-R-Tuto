@@ -1,0 +1,8 @@
+"0",""
+"0","# Présence des NA ? "
+"0","library(visdat)"
+"0","library(naniar)"
+"0",""
+"0","# Graphique NA "
+"0","cancer %>% naniar::gg_miss_var()"
+"0",""

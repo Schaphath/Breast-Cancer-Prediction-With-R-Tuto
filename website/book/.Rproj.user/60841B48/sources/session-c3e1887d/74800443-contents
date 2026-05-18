@@ -1,0 +1,3 @@
+### Introduction
+
+Dans ce mini‑tutoriel, je montre comment gérer la présence de multicolinéarité dans vos datasets, en vous présentant quelques méthodes simples pour réduire son effet dans vos projets de machine learning, en utilisant le langage de programmation R et sa célèbre librairie tidymodels. J’espère que cela vous sera utile.

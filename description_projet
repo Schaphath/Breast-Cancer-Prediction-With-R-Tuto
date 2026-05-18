@@ -1,0 +1,32 @@
+
+### Problématique
+
+Le cancer du sein est l’un des cancers les plus fréquents chez la femme et un enjeu majeur de santé publique. Le diagnostic repose souvent sur des examens d’imagerie médicale et des biopsies, mais ces approches peuvent être invasives, coûteuses et longues.
+
+-   La question que nous posons ici est la suivante :
+
+Peut-on prédire efficacement si une tumeur mammaire est bénigne ou maligne à partir de caractéristiques morphologiques extraites d’images de biopsies ?
+
+L’objectifs :
+
+-   Justesse \> 90%.
+-   Sensitivity \> 95%
+-   Spécificity \> 95%
+
+En développant des modèles prédictifs :
+
+On peut aider les médecins à identifier plus rapidement les cas à risque. On teste quelles variables (moyennes, écarts-types ou valeurs extrêmes) sont les plus utiles pour la classification.
+
+### Présentation du jeu de données
+
+Le jeu de données provient de la Wisconsin Breast Cancer Dataset (WBCD). Taille de l’échantillon : 569 patientes.
+
+Variable cible :
+
+-   diagnosis : B (Benign) ou M (Malignant).
+
+Variables explicatives (30 au total) : Ces variables décrivent des caractéristiques géométriques et texturales des noyaux cellulaires mesurés sur des images de biopsie :
+
+-   Moyenne des mesures (par ex. radius_mean, texture_mean, …)
+-   Écart-type des mesures (par ex. radius_se, texture_se, …)
+-   Valeurs extrêmes ("worst") (par ex. radius_worst, texture_worst, …)

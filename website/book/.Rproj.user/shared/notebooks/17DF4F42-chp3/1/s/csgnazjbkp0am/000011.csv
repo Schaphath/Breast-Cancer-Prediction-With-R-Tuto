@@ -1,0 +1,5 @@
+"0",""
+"0","# Histogrammes "
+"0","cancer |> plot_histogram("
+"0","title = ""Fidure 2 : Distribution des caractéristiques numériques"")"
+"0",""

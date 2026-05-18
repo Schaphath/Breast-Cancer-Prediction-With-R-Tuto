@@ -1,0 +1,709 @@
+---
+title: "Cancer_du_sein"
+author: "Schaphath"
+date: "2025-08-27"
+output:
+  html_document: default
+  pdf_document: default
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+### Problématique
+
+Le cancer du sein est l’un des cancers les plus fréquents chez la femme et un enjeu majeur de santé publique. Le diagnostic repose souvent sur des examens d’imagerie médicale et des biopsies, mais ces approches peuvent être invasives, coûteuses et longues.
+
+-   La question que nous posons ici est la suivante :
+
+Peut-on prédire efficacement si une tumeur mammaire est bénigne ou maligne à partir de caractéristiques morphologiques extraites d’images de biopsies ?
+
+L’objectifs :
+
+-   Justesse \> 90%.
+-   Sensitivity \> 95%
+-   Spécificity \> 95%
+
+En développant des modèles prédictifs :
+
+On peut aider les médecins à identifier plus rapidement les cas à risque. On teste quelles variables (moyennes, écarts-types ou valeurs extrêmes) sont les plus utiles pour la classification.
+
+### Présentation du jeu de données
+
+Le jeu de données provient de la Wisconsin Breast Cancer Dataset (WBCD). Taille de l’échantillon : 569 patientes.
+
+Variable cible :
+
+-   diagnosis : B (Benign) ou M (Malignant).
+
+Variables explicatives (30 au total) : Ces variables décrivent des caractéristiques géométriques et texturales des noyaux cellulaires mesurés sur des images de biopsie :
+
+-   Moyenne des mesures (par ex. radius_mean, texture_mean, …)
+-   Écart-type des mesures (par ex. radius_se, texture_se, …)
+-   Valeurs extrêmes ("worst") (par ex. radius_worst, texture_worst, …)
+
+### Importation des données
+
+```{r, message=FALSE, warning=FALSE}
+
+library(tidyverse)
+
+# path 
+pathwd <- c("C:/Users/LENOVO/Documents/ProjetsDS_sous_R/Projet1")
+setwd(pathwd)
+
+# dataset 
+cancer <- read.csv("cancer.csv", header = TRUE)
+
+# premières lignes du dataset 
+head(cancer)
+
+```
+
+```{r}
+
+# vue d'ensemble du dataset 
+str(cancer)
+
+```
+
+```{r}
+
+# Suppression des colonnes Id et X : Nouvelle dimension {569,31}
+cancer <- cancer %>% select(-c(id, X))
+
+```
+
+```{r}
+
+# Recoder la variable cible 
+cancer$diagnosis <- ifelse(cancer$diagnosis=="M",1,0)
+cancer$diagnosis <- as.factor(cancer$diagnosis)
+
+# Doublons dans le dataset ? 
+cancer_dupliced <- duplicated(cancer)
+paste("Nombre de ligne unique", sum(cancer_dupliced=="FALSE"), "lignes", sep =" ")
+
+```
+
+```{r}
+
+# Présence des NA ? 
+library(visdat)
+library(naniar)
+
+# Graphique NA 
+cancer %>% naniar::gg_miss_var()
+
+```
+
+[**Note**]{.underline} :
+
+-   Dimension du dataset : 569 lignes et 30 colonnes.
+-   On observe la présence de deux colonnes, Id et X : On les supprime de l'analyse.
+-   La variable cible "diagnosis" est recodée comme suit {"B":0, "M":1}.
+-   Aucun doublon.
+-   Aucune donnée manquante.
+
+### Description des variables
+
+```{r, message=FALSE, warning=FALSE}
+
+# Description des données 
+library(summarytools)
+library(tidyverse)
+
+# 1ere description des données
+cancer %>% dplyr::select(-diagnosis) %>% 
+  summarytools::descr(headings = F, 
+                      transpose = TRUE, 
+                      stats = c("mean", "sd", "min", "max", 
+                                "skewness", "kurtosis", "N")) %>% tidyr::as_tibble() 
+
+# Description variable cible 
+cancer %>% summarytools::freq(headings = F)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Description selon la variable cible : 
+stby(cancer, cancer$diagnosis, summarytools::descr,
+     heading=FALSE, transpose =TRUE, 
+     stats = c("mean", "sd", "min", "max", 
+               "skewness", "kurtosis", "N"))
+
+```
+
+```{r}
+infoTable(cancer)
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Visualisation des données 
+library(ggplot2)
+
+# Fonction density_plot
+density_plot <- function(data, vars_num, target_var) {
+  
+  # Vérifier si la variable cible existe
+  if (!(target_var %in% names(data))) {
+    stop("La variable cible n'existe pas.")
+  }
+  
+  # variable cible en factor
+  data[[target_var]] <- as.factor(data[[target_var]])
+  
+  # Boucle sur chaque variable numérique
+  for (var in vars_num) {
+    
+    if (!(var %in% names(data))) {
+      warning(paste("Variable", var, "non trouvée. Passage à la suivante."))
+      next
+    }
+    
+    p <- ggplot(data, aes_string(x = var, fill = target_var)) +
+      geom_density(alpha = 0.4) +
+      labs(
+        title = paste("Densité de", var),
+        x = var,
+        y = "Densité",
+        fill = target_var
+      ) +
+      theme_minimal()
+    
+    print(p)  
+  }
+}
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Graphiques variablles "mean" 
+vars_select_mean <- cancer %>% dplyr:: select(ends_with("mean")) %>% names()
+density_plot(data = cancer, vars_num = vars_select_mean, target_var="diagnosis")
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Graphiques variables "se" 
+vars_select_se <- cancer %>% dplyr:: select(ends_with("se")) %>% names()
+density_plot(data = cancer, vars_num = vars_select_se, target_var="diagnosis")
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Graphiques variablles "worst" 
+vars_select_wo <- cancer %>% dplyr:: select(ends_with("worst")) %>% names()
+density_plot(data = cancer, vars_num = vars_select_wo, target_var="diagnosis")
+
+```
+
+[**Note**]{.underline} :
+
+-   37% des patientes sont atteintes du cancer de seins.
+
+-   On observe une différence entre les patientes atteintes de cancer et les autres. Par exemple, si nous considérons les variables *area*, *perimeter*, *texture*. On voit clairement que les patientes atteintes du cancer, ont des valeurs plus grandes.
+
+-   On peut remarquer que chaque variable est représentée sous trois formes (mean, se et worst).
+
+[**Hypothèses**]{.underline} :
+
+-   Les variables "se" et "mean" pourraient-être fortement correlées. Puisque dans les faits, les variables "se" sont calculées à partir des variables "mean".
+
+-   Les différences sont plus fortes sur les variables *wort*.
+
+### Sélection de variables :
+
+**Objectif** :
+
+-   Sélectionner le meilleur ensemble de variables capable de prédire au mieux la probablilité d'être atteint du cancer de sein.
+
+**Methodologie** :
+
+[**Etape 1**]{.underline} : Développer les modèles suivants :
+
+-   Modèle 1 : Un modèle de regression logistique avec Toutes les variables.
+-   Modèle 2 : Un modèle regression logistique uniquement avec les variables "mean".
+-   Modèle 3 : Un modèle regression logistique uniquement avec les variables "se".
+-   Modèle 4 : Un modèle regression logistique uniquement avec les variables "worst".
+-   Modèle 5 : Un modèle regression logistique avec pénalisation L1 sur l'ensemble des variables.
+
+[**Etape 2**]{.underline} : Sélection des variables
+
+Critères de sélection :
+
+-   AIC
+-   Deviance
+-   AUC
+-   ROC curve
+
+[**Etape 3**]{.underline} : Développer un modèle de Random Forest et de XGBoost
+
+### Modèle 1 : Avec tous les prédicteurs.
+
+```{r, message=FALSE, warning=FALSE}
+
+library(performance)
+
+# Modèle 1 : full modèle 
+cancer$diagnosis <- as.factor(cancer$diagnosis)
+modele_lg <- glm(diagnosis~., data = cancer, family = binomial())
+summary(modele_lg)
+
+```
+
+[**Note**]{.underline} :
+
+-   Null deviance : 751.44\
+-   Residual deviance : 32006.76\
+-   AIC : 32069
+
+La quasitotalité des variables sont significatives. Mais attention, Residual deviance est largement plus grande que la Nulle deviance. Cela traduit un problème d'ajustement du modèle. Ce modèle souffre certainement d'un problème de colinéarité.
+
+### Sélection de variables, modèle 1
+
+```{r, message=FALSE, warning=FALSE}
+# step(modele_lg)
+
+# variables sélectionnées 
+modele_lg_select <- glm(formula = diagnosis ~ radius_mean + texture_mean + area_mean +
+                          smoothness_mean + compactness_mean + concavity_mean + concave.points_mean +
+                          symmetry_mean + fractal_dimension_mean + perimeter_se + area_se +
+                          smoothness_se + compactness_se + concavity_se + concave.points_se +
+                          symmetry_se + fractal_dimension_se + radius_worst + texture_worst +
+                          perimeter_worst + area_worst + concavity_worst + symmetry_worst +
+                          fractal_dimension_worst, family = binomial(), data = cancer)
+summary(modele_lg_select)
+
+
+# Outliers 
+plot(check_outliers(modele_lg_select), type = "dots")
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+# Colinéarité 
+check_collinearity(modele_lg_select)
+
+```
+
+[**Note**:]{.underline} :
+
+-   Null deviance: 7.5144e+02
+-   Residual deviance: 1.6713e-04
+-   AIC: 50
+
+Après sélection des variables, on constaste qu'aucune variable n'est significative. Il est evident, qu'il y'a un problème de spécification du modèle. Nous avons procéder à la classification des variables selon qu'elles soient : "mean", "se" ou "worst".
+
+### Modèle 2 : Avec uniquement les variables "mean".
+
+```{r, message=FALSE, warning=FALSE}
+
+# Modèle 2 
+data_mean <- cancer %>% select(diagnosis, ends_with("mean"))
+modele_lg_mean <- glm(diagnosis~., data = data_mean, family = binomial())
+summary(modele_lg_mean)
+
+```
+
+### Sélection de variables, modèle 2
+
+```{r, message=FALSE, warning=FALSE}
+
+# sélection de variables
+# step(modele_lg)
+
+modele_lg_select_mean <- glm(formula = diagnosis ~ radius_mean + texture_mean + area_mean +
+      smoothness_mean + concave.points_mean + symmetry_mean, family = binomial(),
+    data = data_mean)
+
+summary(modele_lg_select_mean)
+
+# Outliers 
+plot(check_outliers(modele_lg_select_mean), type = "dots")
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Colinéarité 
+check_collinearity(modele_lg_select_mean)
+
+```
+
+### Modèle 3 : Avec uniquement les variables "se".
+
+```{r, message=FALSE, warning=FALSE}
+
+# Sélection des se 
+data_se <- cancer %>% select(diagnosis, ends_with("se"))
+modele_lg_se <- glm(diagnosis~., data = data_se, family = binomial())
+summary(modele_lg_se)
+
+```
+
+### Sélection de variables, modèle 3
+
+```{r, message=FALSE, warning=FALSE}
+
+# sélection de variables 
+# step(modele_lg_se)
+
+modele_lg_select_se <- glm(formula = diagnosis ~ radius_se + area_se + compactness_se + 
+                          fractal_dimension_se, family = binomial(), data = data_se)
+
+summary(modele_lg_select_se)
+
+# Outliers 
+plot(check_outliers(modele_lg_select_se), type = "dots")
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Colinéarité 
+check_collinearity(modele_lg_select_se)
+
+```
+
+### Modèle 4 : Avec uniquement les variables "worst".
+
+```{r, message=FALSE, warning=FALSE}
+
+# Sélection des worst
+data_worst <- cancer %>% select(diagnosis, ends_with("worst"))
+modele_lg_wo <- glm(diagnosis~., data = data_worst, family = binomial())
+summary(modele_lg_wo)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# sélection de variables 
+# step(modele_lg_wo)
+
+modele_lg_select_wo <- glm(formula = diagnosis ~ texture_worst + area_worst + smoothness_worst + 
+                             compactness_worst + concavity_worst + concave.points_worst + 
+                             symmetry_worst, family = binomial(), data = data_worst)
+
+summary(modele_lg_select_wo)
+
+# Outliers 
+plot(check_outliers(modele_lg_select_wo), type = "dots")
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Colinéarité 
+check_collinearity(modele_lg_select_wo)
+
+```
+
+### Modèle 5 : Avec pénalisation LASSO.
+
+```{r, message=FALSE, warning=FALSE}
+
+# Modèle lasso
+library(glmnet)
+library(performance)
+
+# X = toutes les variables numériques
+X <- model.matrix(diagnosis ~ ., data=cancer)[, -1]
+y <- cancer$diagnosis  # doit être 0/1
+
+# Lasso avec validation croisée
+set.seed(123)
+fit_lasso <- cv.glmnet(X, y, family="binomial", alpha=1)
+
+# Lambda optimal
+fit_lasso$lambda.min
+fit_lasso$lambda.1se
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+# Coefficients sélectionnés
+coef(fit_lasso, s = "lambda.1se")
+
+plot(fit_lasso)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Sélection des variables  
+data_cancer_lasso <- cancer %>% select(texture_mean, concave.points_mean,
+                                      radius_se, fractal_dimension_se,
+                                      radius_worst, texture_worst, smoothness_worst,
+                                      concavity_worst, concave.points_worst,
+                                      symmetry_worst, diagnosis)
+
+#  texture_mean, 
+
+modele_lg_select_lasso <- glm(formula = diagnosis ~., data=data_cancer_lasso,
+                              family = binomial())
+
+summary(modele_lg_select_lasso)
+
+# Outliers 
+plot(check_outliers(modele_lg_select_lasso), type = "dots")
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Colinéarité 
+check_collinearity(modele_lg_select_lasso)
+
+```
+
+[**Note**]{.underline} :
+
+-   Deux variables présentent une corrélation modérée.
+-   Des deux variables, nous gardons la variable "texture_worst" car sa suppression dégrade la qualité du modèle.
+
+```{r, message=FALSE, warning=FALSE}
+
+# Sélection des variables : suppression de la variable "texture_mean." 
+data_cancer_lasso <- cancer %>% select(concave.points_mean,
+                                      radius_se, fractal_dimension_se,
+                                      radius_worst, texture_worst, smoothness_worst,
+                                      concavity_worst, concave.points_worst,
+                                      symmetry_worst, diagnosis)
+
+#  texture_mean, 
+
+modele_lg_select_lasso <- glm(formula = diagnosis ~., data=data_cancer_lasso,
+                              family = binomial())
+
+summary(modele_lg_select_lasso)
+
+# Outliers 
+plot(check_outliers(modele_lg_select_lasso), type = "dots")
+
+```
+
+### AIC
+
+```{r, message=FALSE, warring=FALSE}
+
+# AIC
+aic_modeles <- AIC(modele_lg_select_mean, modele_lg_select_se, 
+                   modele_lg_select_wo, modele_lg_select_lasso)
+aic_modeles <- as.data.frame(aic_modeles)
+aic_modeles
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# 
+result_compare <- compare_performance(modele_lg_select_mean, modele_lg_select_se, 
+                   modele_lg_select_wo, modele_lg_select_lasso)
+
+plot(result_compare)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# AUC
+plot(performance_roc(modele_lg_select_mean, modele_lg_select_se, 
+                   modele_lg_select_wo, modele_lg_select_lasso))
+
+```
+
+### Algorithme du Random Forest
+
+## Suppression des outliers pour le modèle LASSO
+
+```{r, message=FALSE, warning=FALSE}
+
+# supprimer les outliers 214 
+data_final <- data_cancer_lasso[-214,]
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+library(caret)
+library(randomForest)
+
+# Trainset et testset
+train_index <- createDataPartition(data_final$diagnosis, p=0.8, list = F, times = 1)
+
+train_data <- data_final[train_index, ]
+test_data <- data_final[-train_index, ]
+
+# Sclae data 
+train_scale_data <- preProcess(train_data, method = c("center", "scale"))
+train_data <- predict(train_scale_data, train_data)
+test_data <- predict(train_scale_data, test_data)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Random forest model 
+set.seed(123)
+df <- train_data
+
+# train_data <- train_data %>% select(-texture_se)
+rf_model <- randomForest(diagnosis~., data = train_data,importance = T, ntree=1000)  
+print(rf_model)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Accuracy train
+accuracy_train <- sum(diag(rf_model$confusion))/sum(rf_model$confusion)
+paste("Justesse sur le trainset:", round(accuracy_train,3), sep = " ")
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Importance variables 
+as.data.frame(importance(rf_model))
+
+# plot importance variables 
+varImpPlot(rf_model)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Confusion matrix
+y_pred <- predict(rf_model, test_data)
+conf_matrix <- confusionMatrix(y_pred, test_data$diagnosis, positive = "1")
+conf_matrix
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+library(MLmetrics)
+
+Precision <- round(Precision(y_pred, test_data$diagnosis),3)
+Recall <- round(Recall(y_pred, test_data$diagnosis),3)
+F1_score <- round(F1_Score(y_pred, test_data$diagnosis),3)
+AUC <- round(AUC(y_pred, test_data$diagnosis),3)
+
+
+Metrics_rf <- data.frame(
+  row.names = c("Precision", "Recall", "F1_score", "AUC"), 
+  "Métriques RF"= c(Precision, Recall, F1_score, AUC)
+)
+
+Metrics_rf
+
+
+```
+
+### Alogrithme de XGBoost
+
+```{r, message=FALSE, warning=FALSE}
+
+library(xgboost)
+
+# Split data 
+set.seed(234)
+indexdata_xgb <- createDataPartition(data_final$diagnosis, p=0.8, list = F)
+trainset_xgb <- data_final[indexdata_xgb, ]
+testset_xgb <- data_final[-indexdata_xgb, ]
+
+# Convert to matrix
+trainset_xgb$diagnosis <- as.numeric(trainset_xgb$diagnosis)-1
+testset_xgb$diagnosis  <- as.numeric(testset_xgb$diagnosis)-1
+
+X_train <- trainset_xgb %>% select(-diagnosis) %>% as.matrix()
+X_test <-  testset_xgb %>% select(-diagnosis)  %>% as.matrix()
+y_train <- trainset_xgb$diagnosis
+y_test <-  testset_xgb$diagnosis
+ 
+# Convert data to DMatrix (optimized for XGBoost)
+dtrain <- xgb.DMatrix(data = X_train, label = y_train)
+dtest <- xgb.DMatrix(data = X_test, label = y_test)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Set parameters
+params <- list(
+  objective = "binary:logistic",  
+  eval_metric = "logloss",       
+  max_depth = c(2:5),             
+  eta = c(0.08, 0.1)                      
+)
+
+
+# Train the model
+xgb_model <- xgb.train(
+  params = params,
+  data = dtrain,
+  nrounds = 150,                 
+  watchlist = list(train = dtrain, test = dtest),
+  verbose = 1
+)
+  
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Predict probabilities
+pred_probs <- predict(xgb_model, newdata = dtest)
+
+# Convertir en probabilité 
+pred_labels <- ifelse(pred_probs > 0.5, 1, 0)
+
+# accuracy
+accuracy_xgb <- mean(pred_labels == y_test)
+print(paste("Accuracy:", round(accuracy_xgb,3)))
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Confusion matrix
+conf_matrix_xgb <- confusionMatrix(as.factor(pred_labels), as.factor(y_test))
+print(conf_matrix_xgb)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Importance variables 
+importance <- xgb.importance(model = xgb_model)
+xgb.plot.importance(importance)
+
+```
+
+```{r}
+Precision <- round(Precision(as.factor(pred_labels), as.factor(y_test)), 3)
+Recall <- round(Recall(as.factor(pred_labels), as.factor(y_test)),3)
+F1_score <- round(F1_Score(as.factor(pred_labels), as.factor(y_test)), 3)
+AUC <- round(AUC(as.factor(pred_labels), as.factor(y_test)), 3)
+
+
+Metrics_xgb <- data.frame(
+  row.names = c("Precision", "Recall", "F1_score", "AUC"), 
+  "Métriques xgb"= c(Precision, Recall, F1_score, AUC)
+)
+
+Metrics_xgb
+
+```
+
+### Conclusion
+
+-   Les meilleurs résultats sont ceux obtenus avec le modèle du random forest.

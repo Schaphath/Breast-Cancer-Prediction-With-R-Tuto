@@ -1,0 +1,744 @@
+## Chapitre 3 : Le Machine Learning en pratique
+
+Dans ce chapitre, nous entraînerons trois algorithmes de *machine learning* sur un jeu de données bien connu relatif au cancer du sein, téléchargeable [ici](https://www.kaggle.com/datasets/imtkaggleteam/breast-cancer).
+
+L’objectif est de montrer comment réaliser un projet de *data science* de A à Z. Nous suivrons les différentes étapes présentées dans le chapitre précédent.
+
+### Définition du problème
+
+Nous sommes ici face à un problème de **classification binaire** : prédire si une tumeur mammaire est **bénigne** ou **maligne** à partir de caractéristiques morphologiques extraites d’images issues de biopsies. Le cancer du sein étant l’un des cancers les plus répandus chez la femme et un enjeu majeur de santé publique, disposer d’un modèle fiable constitue un atout important pour l’aide au diagnostic. Pour les plus curieux sur le sujet du cancer, consultez [ici](https://www.who.int/fr/news-room/fact-sheets/detail/breast-cancer).
+
+L’objectif du projet est de développer un modèle de machine learning capable d’atteindre des performances élevées. Les métriques cibles sont les suivantes :
+
+-   Accuracy \> 90 %
+-   Sensitivity (Recall positif) \> 90 %
+-   Specificity \> 90 %
+-   Precision \> 90 %
+
+Dans un contexte médical, l’enjeu principal est de maximiser la détection des vrais positifs (patients réellement atteints). En effet, rater un cas positif peut avoir des conséquences très graves, voire mortelles. À l’inverse, prédire à tort qu’une patiente est atteinte d’un cancer entraîne du stress, des examens supplémentaires et des coûts médicaux élevés. En tant que data scientists, nous devons donc être pleinement conscients des implications éthiques, humaines et économiques liées à nos choix de modélisation.
+
+Il est également essentiel d’identifier les futurs utilisateurs du modèle :
+
+-   Les **médecins** (principalement) ?
+-   Des **techniciens d’imagerie** ou des **chercheurs** ?
+
+Enfin, plusieurs questions devront être clarifiées pour le déploiement :
+
+-   Le modèle sera-t-il déployé en production ?
+-   Sous quelle forme : **API**, **service cloud**, intégration dans un **outil interne** ?
+-   Quel fournisseur cloud sera utilisé et quels seront les **coûts associés** ?
+-   Faut-il prévoir le développement d’une **application interne** (interface web, outil de visualisation, tableau de bord) ?
+-   Quelle est la **durée estimée du projet** et quelles en sont les différentes phases ?
+
+En réalité, il n’existe ni formule miracle ni approche universelle. L’essentiel est que vous, en tant que data scientist, compreniez clairement les enjeux ainsi que les risques associés à vos analyses. Il est primordial de **bien définir le problème et ses limites**, avec vos propres mots, afin d’en maîtriser toutes les dimensions.
+
+Gardez à l’esprit que l’objectif principal est d’être capable de **défendre votre projet à tout moment**, que ce soit sur le plan méthodologique, technique ou éthique.
+
+### Collecte de données
+
+Le jeu de données provient de la Wisconsin Breast Cancer Dataset (WBCD). Taille de l’échantillon : 569 patientes.
+
+Variable cible :
+
+-   diagnosis : B (Benign) ou M (Malignant).
+
+Variables explicatives (30 au total) : Ces variables décrivent des caractéristiques géométriques et texturales des noyaux cellulaires mesurés sur des images de biopsie :
+
+-   Moyenne des mesures (par ex. radius_mean, texture_mean, …)
+-   Écart-type des mesures (par ex. radius_se, texture_se, …)
+-   Valeurs extrêmes ("worst") (par ex. radius_worst, texture_worst, …)
+
+### Exploration de données (EDA)
+
+L’EDA (Exploratory Data Analysis) est une étape qui consiste à **visualiser**, **résumer** et **interpréter** les informations cachées dans les données collectées.
+
+Il s’agit d’une phase cruciale en science des données, car elle permet d’extraire des indicateurs essentiels et des mesures statistiques nécessaires à la construction d’un modèle fiable. L’EDA offre une compréhension approfondie des différentes variables de l’ensemble de données, ainsi que des relations, corrélations ou patterns qui peuvent exister entre elles.
+
+En somme, l’analyse exploratoire pose les fondations du projet : elle oriente les choix méthodologiques, guide la préparation des données et permet d’anticiper les difficultés potentielles. Elle repond principalement à la question suivante : Que racontent réellement les données ?
+
+#### Packages
+
+```{r}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+#===========#
+# Packages  #
+#===========#
+library(DataExplorer)
+library(tidyverse)
+library(flextable)
+library(brulee)
+library(visdat)
+library(naniar)
+library(here)
+library(dlookr)
+library(gt)
+
+
+```
+
+```{r}
+
+# Importation des données 
+library(dplyr) 
+library(gt)
+
+# chemin relatif  
+lien <- "~/Projets_ML/Cancer_du_sein"
+
+# Dataset 
+cancer <- read.csv(paste(lien, "data/initial/cancer.csv", 
+                         sep = "/"), sep = ",")
+
+
+
+```
+
+```{r}
+
+#=========================#
+#  Fonction format table  #
+#=========================#
+table_format <- function(data, title = "", width_px = 500,
+                         font_size = 12, padding_px = 2) {
+  data |>
+    tab_header(title = title) |>
+    tab_options(
+      table.width = px(width_px),
+      data_row.padding = px(padding_px),
+      column_labels.font.size = px(font_size),
+      table.font.size = px(font_size)
+    )
+}
+
+```
+
+```{r}
+
+# Affichages des 10 premières lignes 
+cancer_des <- cancer |> head(10) |> gt()  
+table_format(cancer_des, 
+             title = "Tableau 1 : Jeu de données (N=569)") 
+
+
+```
+
+```{r}
+
+# shape 
+dim(cancer) # Le dataset comporte 569 lignes et 33 colonnes
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Type des colonnes 
+str(cancer)
+
+
+# Notre variable cible "diagnosis" est de type facteur codée en ("B", "M"). 
+
+# Pour ce tutoriel, nous travaillerons avec la caractéristique explimées en moyenne. 
+
+```
+
+```{r}
+
+# Recodage de la variable cible & et sélection de caractéristique
+cancer <- cancer |> 
+  tibble() |> 
+  select(ends_with("mean"), diagnosis) |> 
+  mutate(diagnosis = ifelse(cancer$diagnosis=="M",1,0),  
+         across(diagnosis, as.factor)) 
+
+
+```
+
+Après avoir recodé la variable cible et sélectionné les caractériques, nous cherchons à savoir s'il existe éventuellemennt des valeurs manquantes dans le dataset.
+
+```{r}
+
+# Méthode classique 
+cancer |> 
+  is.na() |> 
+  sum()
+
+```
+
+```{r}
+
+# Visualisation des données manquantes
+library(naniar)
+
+cancer |> gg_miss_var() # Aucune données manquantes détéctée
+
+```
+
+Nous allons maintenant, examamiser individuellement nos variables.
+
+```{r, message=FALSE, warning=FALSE}
+
+# Analyse univariée
+library(DataExplorer)
+library(dlookr)
+library(sjPlot)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Description de la variable cible 
+plot_frq(cancer$diagnosis, 
+         geom.size = 0.5,
+         geom.colors = "darkgray",
+         axis.title = "cancer du sein",
+         title = "Figure 1 : Distribution de la variable cible") 
+
+```
+
+```{r}
+# Diagnostique numérique 
+cancer_diag <- cancer |> diagnose_numeric() |> gt()
+
+
+cancer_diag |> table_format(
+  title = "Tableau 2 : Diagnostique des caractéristiques
+  numériques")
+
+
+```
+
+```{r}
+
+# Histogrammes 
+cancer |> plot_histogram(
+title = "Fidure 2 : Distribution des caractéristiques numériques")
+
+```
+
+**Note** :
+
+Les mesures de taille (radius, perimeter, area) présentent une grande dispersion et des outliers, indiquant la présence de tumeurs extrêmement volumineuses dans certains cas. Les variables décrivant l’irrégularité des contours (concavity, concave points, compactness) sont très asymétriques et comportent plusieurs zéros, ce qui reflète des contours réguliers pour les tumeurs bénignes mais une forte irrégularité pour les tumeurs malignes. Les variables plus stables comme smoothness, symmetry ou fractal_dimension varient moins mais comportent malgré tout quelques valeurs extrêmes.
+
+```{r}
+# Unalyse bivariée 
+cancer |> 
+  plot_boxplot(by="diagnosis",
+  title = "Figur 3 : Distribution des caractéristque selon la variale cible"
+  )
+
+```
+
+**Note** :
+
+On peut observer des valeurs aberrantes sur l’ensemble des variables. Cependant, nous ne les traiterons pas immédiatement. Cette étape sera réalisée après avoir obtenu une première estimation des performances de nos modèles.
+
+L’idée est d’évaluer si leur traitement entraîne une amélioration significative des résultats, ce que je vous recommande vivement. Cela vous permettra de mieux comprendre comment vos modèles sont impactés.
+
+```{r, message=FALSE, warning=FALSE}
+# Analyse de la corrélation
+cancer |> 
+  select(-diagnosis)|> 
+  plot_scatterplot(by = "radius_mean", 
+                   title = "Figure 4 : Nuage des points")
+  
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+library(ggplot2)
+library(rlang)
+
+plot_all_scatter <- function(data, 
+                             ref_var = "perimeter_mean", 
+                             grp = "diagnosis") {
+  
+  for (col in names(data)) {
+    
+    if (col %in% c(ref_var, grp)) next
+    
+    p <- ggplot(data, 
+                aes(x = .data[[ref_var]], 
+                    y = .data[[col]], color = .data[[grp]]
+                  )) +
+      
+      geom_point(alpha = 0.6) +
+      labs(
+        title = paste("Scatter plot :", ref_var, "vs", col),
+        x = ref_var,
+        y = col
+      ) +
+      theme_minimal()
+    
+    print(p)
+  }
+}
+
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Scatterplot en fcontion de la variable cible 
+plot_all_scatter(data = cancer)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+library(ggstatsplot)
+
+
+# Fonction pour réaliser des tests non paramétriques 
+tests_plots <- function(data, depVar, type = "np",
+                        palette = "Dark2") {
+  
+ 
+  data[[depVar]] <- as.factor(data[[depVar]])
+  
+  # Sélection des variables numériques
+  num_vars <- names(data)[sapply(data, is.numeric)]
+  num_vars <- setdiff(num_vars, depVar) 
+  
+  if (length(num_vars) == 0)stop("Aucune variable numérique
+                                  trouvée.")
+  
+  plots <- list()
+  
+  # Boucle for sur les variables numériques
+  for (y_var in num_vars) {
+    
+    p <- ggbetweenstats(
+      data = data,
+      x = !!sym(depVar),   
+      y = !!sym(y_var),   
+      type = type,
+      palette = palette,
+      title = paste("Comparaison de", y_var, "selon", depVar)
+    )
+    
+    plots[[y_var]] <- p
+  }
+  
+  return(plots)
+}
+
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Résultats 
+tests_plots(data = cancer, depVar = "diagnosis")
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+# Matrice de corrélation 
+cancer |> select(-diagnosis) |> 
+  plot_correlation(title = "Figure 5 : Matrice de corrélation")
+
+
+```
+
+**Note** :
+
+Relations très fortes (corrélation \> 0.90):
+
+-   `perimeter_mean` \<-\> `radius_mean` : 0.9977
+-   `area_mean` \<-\> `radius_mean` : 0.9881
+-   `area_mean` \<-\> `perimeter_mean` : 0.9872
+
+Ces trois variables décrivent directement la taille ou l’extension de la tumeur, ce qui explique leur corrélation quasi parfaite. Elles apportent une information redondante.
+
+Corrélations fortes avec les mesures de forme
+
+-   `concave.points_mean` \<-\> `radius_mean` : 0.8170
+-   `concave.points_mean` \<-\> `perimeter_mean` : 0.8464
+-   `concavity_mean` \<-\> `radius_mean` : 0.6669
+-   `compactness_mean` \<-\> `radius_mean` : 0.4923
+
+Les tumeurs plus grandes tendent aussi à présenter des concavités plus marquées.
+
+### Sélection des variables explicatives (Feature selection)
+
+Suite à notre analyse exploratoire, nous avons obtenu une vision plus claire de la structure du jeu de données ainsi que des interactions entre les différentes variables. Parmi elles, la variable `radius_mean` retient particulièrement notre attention. Elle présente en effet une corrélation très élevée avec plusieurs variables décrivant la taille de la tumeur, ainsi qu’avec certaines variables liées à sa forme.
+
+Ces observations laissent penser que `radius_mean` pourrait contribuer de manière importante à la multicolinéarité, ce qui se traduirait par un VIF (Variance Inflation Factor) élevée. Dans un premier temps, nous choisissons donc de supprimer cette variable afin de limiter cet effet.
+
+Nous nous intéressons ensuite aux variables `area_mean` et `perimeter_mean`, qui présentent elles aussi une forte corrélation. Pour réduire l’impact de cette redondance tout en conservant l’information essentielle, nous créons une nouvelle variable, `area_perimeter_mean`, définie comme la moyenne de ces deux mesures.
+
+Il est important de préciser que cette approche n’a pas pour objectif de fournir une solution médicale définitive. Elle vise plutôt à illustrer, dans un cadre pédagogique, différentes stratégies permettant d’atténuer la multicolinéarité dans un modèle.
+
+### Spliter les données en train et test set
+
+```{r}
+#==================#
+#  Sample dataset  #
+#==================#
+library(tidymodels)
+
+# Split data into train and test set 
+set.seed(1234)
+cancer_split <- initial_split(cancer_mean, strata = diagnosis)
+cancer_train <- training(cancer_split)
+cancer_test <- testing(cancer_split)
+
+# Bootstrape method
+
+set.seed(2345)
+cancer_cv <- vfold_cv(cancer_train, v=20)
+
+cancer_cv
+
+```
+
+### Préparation & spécification du modèle
+
+```{r}
+#========#
+# Recipe #
+#========#
+model_rec <- recipe(diagnosis~., data = cancer_train) |>
+  step_normalize(all_numeric_predictors()) |> 
+  step_corr(all_predictors(), threshold = 0.95) |> 
+  step_nzv(all_predictors())
+
+
+prep_rec <- prep(model_rec)
+cancer_train_bake <- bake(prep_rec, new_data = cancer_train)
+
+```
+
+### Random Forest
+
+```{r}
+#=======================#
+#  Model specification  #
+#=======================#
+random_spec <- rand_forest(mtry = tune(), min_n = tune(), trees = tune())|>
+  set_engine("ranger") |> 
+  set_mode("classification")
+  
+
+random_wf <- workflow() |> 
+  add_recipe(model_rec) |> 
+  add_model(random_spec)
+
+random_wf
+
+```
+
+```{r}
+#==================#
+#  Fitting modele  #
+#==================#
+library(finetune)
+  
+doParallel::registerDoParallel()
+
+set.seed(234)
+random_rs <- tune_race_anova(
+  random_wf, 
+  cancer_cv, 
+  grid = 10, 
+  metrics = metric_set(sensitivity), 
+  control = control_race(verbose_elim = TRUE)
+)
+
+```
+
+```{r}
+random_rs |> autoplot()
+
+```
+
+```{r}
+#==============#
+# Models plots #
+#==============#
+plot_race(random_rs)
+
+```
+
+```{r}
+#=================#
+# Show best model #
+#=================#
+show_best(random_rs) |> gt()
+
+```
+
+```{r}
+#===============================#
+#  Final fitting & evaluation   #
+#===============================#
+
+cancer_metrics <- metric_set(accuracy, sensitivity, specificity, precision,
+                             roc_auc)
+
+random_best <- random_rs |> select_best(metric = "sensitivity")
+
+random_final <- random_wf |> finalize_workflow(random_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+```
+
+```{r}
+#============#
+#  Metrics   #
+#============#
+random_metrics <- random_final |> collect_metrics() |> gt()
+random_metrics
+
+```
+
+```{r}
+#================#
+#  Predictions   #  
+#================#
+predict <- random_final |> collect_predictions() |> gt()
+predict
+
+```
+
+```{r}
+#===================#
+# Confusion matrix  #
+#===================#
+random_final |> conf_mat_resampled() |> flextable()
+
+
+```
+
+### Xgboost
+
+```{r}
+#=======================#
+#  Model specification  #
+#=======================#
+xgboost_spec <- boost_tree(trees = tune(), min_n = tune(), mtry = tune(),
+                            tree_depth = tune(), learn_rate = tune()) |> 
+  set_mode("classification") |> 
+  set_engine("xgboost")
+  
+
+xgboost_wf <- workflow() |> 
+  add_recipe(model_rec) |> 
+  add_model(xgboost_spec)
+
+xgboost_wf
+
+```
+
+```{r}
+#==================#
+#  Fitting modele  #
+#==================#
+library(finetune)
+library(xgboost)
+
+doParallel::registerDoParallel()
+
+set.seed(234)
+xgboost_rs <- tune_race_anova(
+  xgboost_wf, 
+  cancer_cv, 
+  grid = 10, 
+  metrics = metric_set(sensitivity), 
+  control = control_race(verbose_elim = TRUE)
+)
+
+```
+
+```{r}
+xgboost_rs |> autoplot()
+
+```
+
+```{r}
+#==============#
+# Models plots #
+#==============#
+plot_race(xgboost_rs)
+
+```
+
+```{r}
+#=================#
+# Show best model #
+#=================#
+show_best(xgboost_rs) |> gt()
+
+```
+
+```{r}
+#===============================#
+#  Final fitting & evaluation   #
+#===============================# 
+xgboost_best <- xgboost_rs |> select_best(metric = "sensitivity")
+
+xgboost_final <- xgboost_wf |> finalize_workflow(xgboost_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+```
+
+```{r}
+#============#
+#  Metrics   #
+#============#
+xgboost_metrics <- xgboost_final |> collect_metrics() |> gt()
+xgboost_metrics 
+
+```
+
+```{r}
+#================#
+#  Predictions   #  
+#================#
+xgboost_final |> collect_predictions() |> gt()
+
+```
+
+```{r}
+#===================#
+# Confusion matrix  #
+#===================#
+xgboost_final |> conf_mat_resampled() |> flextable()
+
+```
+
+### Multiple loyers perceptrons (MLP)
+
+```{r}
+
+# Spécifier le modèle
+mlp_rec <- recipe(diagnosis ~ ., data = cancer_train) |> 
+  step_nzv(all_predictors()) |> 
+  step_normalize(all_numeric_predictors()) |> 
+  step_corr(all_numeric_predictors(), threshold = 0.8)
+
+mlp_rec
+
+```
+
+```{r}
+
+mlp_spec <- mlp(
+  hidden_units = tune(),    
+  dropout = tune(),         
+  epochs = 200,             
+  learn_rate = tune(),      
+  activation = "relu") |> 
+  set_engine("brulee") |>  
+  set_mode("classification")
+
+
+mlp_wf <- workflow()  |> 
+  add_recipe(mlp_rec) |> 
+  add_model(mlp_spec)
+
+mlp_wf
+
+```
+
+```{r}
+
+# Grille aléatoire (plus flexible)
+set.seed(345)
+mlp_grid <- grid_latin_hypercube(
+  hidden_units(range = c(10, 30)),
+  dropout(range = c(0.1, 0.4)),
+  learn_rate(range = c(-3, -1)),
+  size = 20  
+)
+
+
+
+# Visualiser la grille
+mlp_grid %>% 
+  ggplot(aes(x = hidden_units, y = learn_rate, color = hidden_units, 
+             size = dropout))+
+  geom_point(alpha = 0.7) +
+  scale_color_viridis_c() +
+  theme_minimal() +
+  labs(title = "Grille d'hyperparamètres MLP")
+
+```
+
+```{r}
+
+set.seed(456)
+mlp_rs <- tune_race_anova(
+  object = mlp_wf,
+  resamples = cancer_cv,
+  grid = mlp_grid,
+  metrics = cancer_metrics,  
+  control = control_race(
+    verbose_elim = TRUE,
+    save_pred = TRUE
+  )
+)
+
+```
+
+```{r}
+#==============#
+# Models plots #
+#==============#
+plot_race(mlp_rs)
+
+```
+
+```{r}
+# Vérifier les résultats
+show_best(mlp_rs, metric = "sensitivity")
+```
+
+```{r}
+
+mlp_best <- mlp_rs |> select_best(metric = "sensitivity")
+mlp_final <- mlp_wf |> finalize_workflow(mlp_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+```
+
+```{r}
+#============#
+#  Metrics   #
+#============#
+mlp_metrics <- mlp_final |> collect_metrics() |> flextable()
+mlp_metrics
+
+```
+
+```{r}
+#================#
+#  Predictions   #  
+#================#
+mlp_final |> collect_predictions() 
+
+```
+
+```{r}
+#===================#
+# Confusion matrix  #
+#===================#
+mlp_final |> conf_mat_resampled()
+
+```
+
+### Comparaison des modèles
+
+```{r}
+# Comparaison des modèles 
+random_metrics ; xgboost_metrics ; mlp_metrics
+
+```

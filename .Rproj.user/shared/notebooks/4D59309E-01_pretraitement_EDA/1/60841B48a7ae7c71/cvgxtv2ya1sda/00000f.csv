@@ -1,0 +1,4 @@
+"0",""
+"0","# Suppression des colonnes Id et X : Nouvelle dimension {569,31}"
+"0","cancer <- cancer %>% select(-c(id, X))"
+"0",""

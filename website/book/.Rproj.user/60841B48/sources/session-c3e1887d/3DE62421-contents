@@ -1,0 +1,25 @@
+project:
+  type: book
+
+book:
+  title: "R Programming for Machine learning"
+  author: "Schaphath KOUKOUGNON"
+  date: "11/12/2025"
+  chapters:
+    - index.qmd
+    - chp2.qmd
+  #   - mais_abord.qmd
+  #   - consequences.qmd
+
+bibliography: references.bib
+
+format:
+  html:
+    theme: 
+      - cosmo        # Thème de base élégant
+      - brand        # Thème secondaire (tu peux en mettre plusieurs)
+    css: styles.css  # Feuille de style personnalisée
+    toc: true        # Table des matières
+    toc-depth: 3     # Profondeur des titres
+    number-sections: true
+

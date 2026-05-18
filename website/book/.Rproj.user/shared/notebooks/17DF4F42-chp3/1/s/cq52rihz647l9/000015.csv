@@ -1,0 +1,6 @@
+"0",""
+"0","# Visualisation des données manquantes"
+"0","library(naniar)"
+"0",""
+"0","cancer |> gg_miss_var() # Aucune données manquantes détéctée"
+"0",""

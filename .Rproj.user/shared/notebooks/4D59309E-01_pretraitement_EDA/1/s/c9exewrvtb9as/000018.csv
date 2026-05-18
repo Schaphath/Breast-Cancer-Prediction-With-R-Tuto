@@ -1,0 +1,5 @@
+"0","# "
+"0","index_zero <- which(cancer_mean$concavity_mean==0)"
+"0",""
+"0","cancer_clean <- cancer_mean[-index_zero, ]"
+"0",""

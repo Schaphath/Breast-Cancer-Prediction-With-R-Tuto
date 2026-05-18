@@ -1,0 +1,4 @@
+"0",""
+"0","# Nuage de points"
+"0","cancer |> select(-diagnosis) |> "
+"0","  DataExplorer::plot_scatterplot(by=""radius_mean"")"

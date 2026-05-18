@@ -1,0 +1,8 @@
+"0","#===============================#"
+"0","#  Final fitting & evaluation   #"
+"0","#===============================# "
+"0","xgboost_best <- xgboost_rs1 |> select_best(metric = ""sensitivity"")"
+"0",""
+"0","xgboost_final <- xgboost_wf |> finalize_workflow(xgboost_best) |> "
+"0","  last_fit(split = cancer_split, metrics = cardio_metrics)"
+"0",""

@@ -1,0 +1,1529 @@
+## **Chapitre 1 : La multicolinéarité, l’ennemi silencieux de vos modèles**
+
+### **1.1 Introduction**
+
+Dans ce chapitre, je vous introduis à la notion de multicolinéarité en data science. Nous verrons comment identifier et gérer la présence de la multicolinéarité dans un dataset. Nous aborderons plusieurs méthodes simples et efficaces permettant d’en réduire son impact sur vos modèles de machine learning, en nous appuyant sur le langage de programmation R. J’espère que ces éléments vous seront utiles tant pour améliorer la performance de vos modèles que pour mieux comprendre leurs limites.
+
+### **1.2 Mais d’abord, qu’est-ce que la multicolinéarité ?**
+
+Le terme *multicolinéarité* est composé de deux mots : *multiple* et *colinéarité*. Dans le langage courant, *multiple* désigne ce qui existe en plusieurs exemplaires. La *colinéarité*, quant à elle, est un concept mathématique décrivant une situation dans laquelle deux variables explicatives sont fortement corrélées entre elles.
+
+Par extension, la multicolinéarité correspond à un cas où plusieurs variables indépendantes d’un modèle sont fortement corrélées. Autrement dit, ces variables véhiculent une information très similaire, voire redondante. Cette redondance n’est pas sans conséquence sur le comportement et l’interprétation du modèle.
+
+### **1.3 Quelles sont les conséquences ?**
+
+Lorsqu’un modèle contient deux (ou plusieurs) variables explicatives corrélées, on dit qu’il est affecté par la multicolinéarité. Les effets de ce phénomène peuvent être facilement compris à l’aide de la figure 1, qui illustre deux situations distinctes :
+
+-    À gauche, les variables X1 et X2 sont faiblement corrélée
+-    À droite, les variables X1 et X2 sont fortement corrélées
+
+Lorsque deux variables sont fortement associées, l’intersection de leurs diagrammes de Venn est importante : elles partagent une grande partie de l’information disponible. Par conséquent, l’information propre à chacune d’elles devient limitée. Cette perte d’information indépendante se traduit par une augmentation de l’incertitude dans l’estimation des coefficients, phénomène généralement observé à travers une hausse des erreurs-types.
+
+En pratique, lorsque l’on construit un modèle statistique, l’objectif est d’estimer l’effet spécifique de chaque variable explicative. Or, en présence de multicolinéarité, certaines variables partagent une information commune (représentée par la zone grise de la figure de droite), ce qui rend difficile l’identification de leur contribution individuelle.
+
+Si vous étiez à la place du modèle, à quelle variable attribueriez-vous l’effet observé : X1 ou X2 ? Le choix est loin d’être évident. L’incertitude est trop grande.
+
+Le modèle fait face à exactement la même difficulté. Il tente d’intégrer l’information fournie par les deux variables, mais comme celle-ci est largement redondante, l’estimation des paramètres devient instable et peu fiable. Pour aller plus loin sur ce sujet, consultez ce [lien](https://www.ibm.com/fr-fr/think/topics/multicollinearity#:~:text=La%20multicolin%C3%A9arit%C3%A9%20emp%C3%AAche%20les%20mod%C3%A8les,mod%C3%A8les%20et%20en%20les%20surajustant.) .
+
+***Figure 1.3** : Régression multiple en présence de collinéarité. Les cercles représentent la variation dans les variables explicatives. La régression multiple calcule les coefficients de régression en ignorant la variation commune des variables explicatives, soit l’intersection du diagramme de Venn.*
+
+![*Source : Image tirée du livre de Vincent Arel-Bundock, Analyse causale et méthodes quantitatives*.](images/diagramme%20de%20verne%20.png){fig-align="center"}
+
+### 1.4 Comment réduire l’effet de la multicolinéarité ?
+
+D’après la littérature statistique, il n’existe pas de solution unique à la multicolinéarité. La stratégie à adopter dépend fortement du contexte du problème, des objectifs du modèle et du niveau de risque que l’on est prêt à accepter, notamment en termes d’interprétabilité et de stabilité des estimations.
+
+Cependant, plusieurs méthodes simples et bien établies en statistique permettent d’en atténuer les effets dans un modèle de machine learning. Dans cette section, nous présentons les approches les plus courantes, à la fois efficaces et facilement justifiables.
+
+#### 1.4.1 Supprimer les variables redondantes
+
+Lorsque deux variables présentent une forte corrélation, il est généralement recommandé de supprimer l’une d’entre elles. Cette décision peut être guidée par des considérations théoriques, métiers ou par l’importance relative des variables dans le modèle. La suppression de variables redondantes permet de simplifier le modèle, de réduire la variance des coefficients estimés et d’améliorer la stabilité des estimations.
+
+Dans le cas où plus de deux variables sont impliquées dans une corrélation quasi parfaite, cette approche devient toutefois limitée. D’autres stratégies, telles que la réduction de dimension, peuvent alors s’avérer plus appropriées.
+
+#### 1.4.2 Réduire la dimension
+
+Les techniques de réduction de dimension, comme l’Analyse en Composantes Principales (PCA), consistent à projeter les variables initiales corrélées dans un espace de dimension plus faible, composé de nouvelles variables non corrélées appelées composantes.
+
+Ces méthodes permettent de conserver l’essentiel de l’information contenue dans les données tout en éliminant la multicolinéarité. Elles sont particulièrement utiles lorsque le nombre de variables est élevé. Cependant, cette transformation se fait souvent au détriment de l’interprétabilité, car les composantes obtenues ne correspondent plus directement aux variables d’origine.
+
+#### 1.4.3 Combiner les variables
+
+Une autre approche consiste à combiner plusieurs variables corrélées en une seule variable synthétique. Cette combinaison peut prendre différentes formes : moyenne, somme, ratio ou toute autre transformation pertinente d’un point de vue métier.
+
+Cette stratégie permet de réduire la redondance tout en conservant une information significative et interprétable. Elle est particulièrement adaptée lorsque les variables mesurent des aspects proches d’un même phénomène.
+
+#### 1.4.4 Utiliser la régularisation
+
+La régularisation constitue une approche particulièrement efficace pour atténuer les effets de la multicolinéarité, sans nécessairement supprimer ou transformer les variables explicatives. Elle consiste à ajouter une pénalisation à la fonction de coût du modèle afin de contraindre la taille des coefficients estimés.
+
+En présence de multicolinéarité, les coefficients d’un modèle non régularisé peuvent devenir instables et prendre des valeurs excessives. La régularisation permet de stabiliser ces estimations en limitant leur amplitude, ce qui améliore la robustesse et la capacité de généralisation du modèle.
+
+#### 1.4.4.1 Ridge (Régularisation L2)
+
+La régularisation Ridge pénalise la somme des carrés des coefficients. Elle a pour effet de réduire l’influence des variables corrélées en répartissant l’information entre elles, sans en annuler complètement aucune.
+
+-   Cette méthode est particulièrement adaptée lorsque :
+-   les variables explicatives sont fortement corrélées ;
+-   toutes les variables sont supposées apporter de l’information ;
+
+l’objectif principal est la stabilité du modèle plutôt que la sélection de variables.
+
+#### 1.4.4.2 Lasso (Régularisation L1)
+
+La régularisation Lasso pénalise la somme des valeurs absolues des coefficients. Contrairement à Ridge, elle peut forcer certains coefficients à devenir exactement nuls, réalisant ainsi une sélection automatique de variables.
+
+Le Lasso est utile lorsque :
+
+-   le nombre de variables est élevé ;
+-   certaines variables sont peu informatives ;
+-   on souhaite un modèle plus parcimonieux et plus interprétable.
+
+Cependant, en cas de forte multicolinéarité, le Lasso tend à sélectionner arbitrairement une variable parmi un groupe de variables corrélées.
+
+#### 1.4.4.3 Elastic Net : un compromis entre Ridge et Lasso
+
+L’Elastic Net combine les pénalisations Ridge et Lasso. Il permet à la fois de gérer efficacement la multicolinéarité et de réaliser une sélection de variables plus stable lorsque des groupes de variables sont corrélés.
+
+Cette approche est souvent recommandée lorsque :
+
+-   les variables explicatives sont nombreuses et corrélées ;
+-   l’on souhaite un compromis entre interprétabilité et performance.
+
+Cette liste de méthodes n’est pas exhaustive. Néanmoins, il est généralement préférable de privilégier des approches que l’on peut expliquer, justifier et défendre clairement. Un bon modèle ne se limite pas à de bonnes performances prédictives : il doit également être compréhensible, robuste et adapté au contexte d’utilisation
+
+Ces méthodes sont largement décrites dans les ouvrages de Hastie, Tibshirani & Friedman ([*The Elements of Statistical Learning*](https://esl.hohoweiya.xyz/book/The%20Elements%20of%20Statistical%20Learning.pdf)), qui insistent sur leur capacité à améliorer la robustesse des modèles prédictifs.
+
+### 1.5 Application 
+
+#### 1.5.1 Détection de la multicolinéarité 
+
+```{r, message=FALSE, warning=FALSE}
+# Librairies
+library(dplyr) 
+library(gt)
+
+# Lien  
+lien <- "~/Projets_ML/Cancer_du_sein"
+
+# Dataset 
+cancer <- read.csv(paste(lien, 
+                         "data/initial/cancer.csv", sep = "/"), 
+                   header = TRUE, sep = ",")
+
+
+# Recoder la variable cible et sélection des variable 
+cancer <- cancer |> 
+  tibble() |> 
+  select(ends_with("mean"), diagnosis) |> 
+  mutate(diagnosis = ifelse(cancer$diagnosis=="M",1,0),  
+         across(diagnosis, as.factor)) 
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+#========================#
+# Fonction format table  #
+#========================#
+table_format <- function(data, title = "",
+                         width_px = 500,
+                         font_size = 12,
+                         padding_px = 2) {
+  data |>
+    tab_header(title = title) |>
+    tab_options(
+      table.width = px(width_px),
+      data_row.padding = px(padding_px),
+      column_labels.font.size = px(font_size),
+      table.font.size = px(font_size)
+    )
+}
+
+
+# Les 10 premières lignes 
+cancer_des <- cancer |> head(10) |> gt()  
+table_format(cancer_des, 
+             title = "Tableau 1 : Jeu de données (N=569)") 
+
+
+```
+
+#### 1.5.2 Effet de la multicolinéarité dans un modèle de régression logistique binaire
+
+```{r, message=FALSE, warning=FALSE}
+
+library(gtsummary)
+
+# Modèle logiqtique 
+logistic_model <- glm(diagnosis~., 
+                      data = cancer, family = binomial())
+
+model_logistic <- logistic_model |> 
+  tbl_regression() |> 
+  add_vif() |> 
+  as_gt() 
+
+# Résultats
+table_format(model_logistic, 
+             title = "Table 3 : Résultats de régression logistique binaire (simple)")
+
+
+```
+
+**Note** :
+
+Les résultats mettent en évidence de manière très claire les effets délétères de la multicolinéarité sur une régression logistique. Plusieurs variables pourtant pertinentes d’un point de vue descriptif présentent des comportements problématiques.
+
+On observe notamment :
+
+-    des coefficients instables, dont le signe et l’amplitude sont difficiles à interpréter ;
+-    des odds ratios extrêmement variables, prenant parfois des valeurs très élevées ou, au contraire, très proches de zéro ;
+-    des intervalles de confiance très larges, couvrant souvent à la fois des valeurs négatives et positives, ce qui traduit une grande incertitude ;
+-    des p-values élevées, indiquant que les effets estimés ne sont pas statistiquement significatifs, malgré la pertinence apparente des variables.
+
+Ce type de résultats est caractéristique d’un modèle fortement affecté par la multicolinéarité. Les variables corrélées partagent une grande partie de l’information disponible et se « concurrencent » lors de l’estimation. En conséquence, le modèle n’est plus capable d’isoler l’effet propre de chacune d’elles, ce qui conduit à des estimations instables et peu fiables.
+
+Autrement dit, ce n’est pas que ces variables soient inutiles, mais plutôt que leur information redondante empêche le modèle de les exploiter correctement lorsqu’elles sont introduites simultanément.
+
+#### 1.5.3 Gerer la multicolinéarité 
+
+#### 1.5.3.1 Préparation des modèles
+
+```{r, message=FALSE, warning=FALSE}
+# Librairie moderne pour le machine learning
+library(tidymodels)
+library(ggplot2)
+library(broom)
+
+# Split data 
+set.seed(1234)
+cancer_split <- initial_split(cancer, prop = 0.8, strata = diagnosis)
+cancer_train <- training(cancer_split)
+cancer_test <- testing(cancer_split)
+
+# Cross-validation
+set.seed(2345)
+cancer_cv <- vfold_cv(cancer_train, v=20)
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+#======================================#
+#  Fonction pour entrainer les modèles #
+#======================================#
+
+train_log_model <- function(data, target="diagnosis", cv=cancer_cv, 
+                            data_split=cancer_split, option = "simple") {
+  
+  # Initialisation liste résultats
+  resultats <- list()
+  
+  # Metrics 
+  metrics <- metric_set(accuracy, roc_auc, precision, sensitivity, specificity)
+  
+  # Recette selon l'option choisie
+  if (option == "simple") {
+    log_rec <- recipe(as.formula(paste(target, "~ .")), data = data) |>
+      step_normalize(all_numeric_predictors())
+    
+  } else if (option == "cor") {
+    log_rec <- recipe(as.formula(paste(target, "~ .")), data = data) |>
+      step_normalize(all_numeric_predictors()) |>
+      step_corr(all_predictors(), threshold = 0.95)
+    
+  } else if (option == "acp") {
+    log_rec <- recipe(as.formula(paste(target, "~ .")), data = data) |>
+      step_normalize(all_numeric_predictors()) |>
+      step_pca(all_numeric_predictors(), threshold = 0.95)
+    
+  } else {
+    stop("Option invalide. Choisir parmi 'simple', 'cor' ou 'acp'.")
+  }
+  
+  # Spécification du modèle
+  log_spec <- logistic_reg() |>
+    set_engine("glm")
+  
+  # Workflow
+  log_wf <- workflow() |> 
+    add_recipe(log_rec) |> 
+    add_model(log_spec)
+  
+  # Entraînement avec resampling
+  set.seed(234)
+  log_rs <- fit_resamples(
+    log_wf,
+    resamples = cv,
+    metrics = metrics
+  )
+  
+  # Récupérer les métriques après CV 
+  resultats$cv_metrics <- collect_metrics(log_rs) |>
+    select(-.config) |>
+    gt()
+  
+  # Meilleur modèle selon la sensibilité
+  log_best <- select_best(log_rs, metric = "sensitivity")
+  
+  # Modèle final
+  log_final <- log_wf |>
+    finalize_workflow(log_best) |>
+    last_fit(split = data_split, metrics = metrics)
+  
+  # Résultats du modèle final 
+  resultats$final_metrics <- log_final |>
+    collect_metrics() |>
+    select(-.config) |>
+    gt()
+  
+  # Matrice de confusion 
+  resultats$confusion_matrix <- log_final |>
+    conf_mat_resampled() |>
+    gt()
+  
+  # Importance des variables 
+  log_fit <- log_final |> extract_fit_parsnip()
+  
+  importance <- tidy(log_fit) |>
+    filter(term != "(Intercept)") |>
+    arrange(desc(abs(estimate)))
+  
+  resultats$variable_importance_plot <- importance |>
+    ggplot(aes(x = reorder(term, abs(estimate)), 
+               y = estimate, fill = estimate > 0)) +
+    geom_col(show.legend = FALSE) +
+    coord_flip() +
+    labs(
+      title = "Importance des variables",
+      x = "Variables",
+      y = "Coefficient estimé"
+    ) + 
+    theme_minimal()
+  
+  return(resultats)
+}
+
+
+
+```
+
+#### 1.5.3.2 Régression logistique binaire (simple)
+
+```{r, message=FALSE, warning=FALSE}
+
+# Entrainer & évaluer le modèle simple
+log_res <- train_log_model(data = cancer_train, option = "simple")
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Résultats 
+table_format(log_res$cv_metrics, 
+             title = "Tableau 1 : Résultats de la validation croisée (modèle 1)")
+
+table_format(log_res$final_metrics, 
+             title = "Tableau 2 : Résultats du modèle final (modèle 1)")
+
+table_format(log_res$confusion_matrix, 
+             title = "Tableau 3 : Matrice de confusion (modèle 1)")
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+# Importance variable
+log_res$variable_importance_plot
+
+
+```
+
+**Note** :
+
+Nous obtenons trois types de résultats :
+
+-   les performances issues de l’entraînement (tableau 1),
+-   les performances sur le jeu de test (tableau 2),
+-   la matrice de confusion (tableau 3).
+
+Dans la suite, nous nous concentrons principalement sur les tableaux 2 et 3, qui fournissent une évaluation plus réaliste des performances du modèle.
+
+À première vue, les résultats présentés dans le tableau 2 sont encourageants. Le modèle semble globalement performant : il détecte correctement la majorité des cas positifs (sensibility = 0.97) ainsi qu’une grande partie des cas négatifs (specificity = 0.88), avec une précision de 0.93. En termes purement prédictifs, ces indicateurs suggèrent un modèle satisfaisant.
+
+Cependant, ces bonnes performances apparentes doivent être interprétées avec prudence. En effet, comme nous l’avons mis en évidence précédemment, le jeu de données présente une forte multicolinéarité entre plusieurs variables explicatives. Or, la multicolinéarité n’affecte pas nécessairement la performance globale du modèle, mais elle compromet fortement la stabilité et l’interprétabilité des estimations.
+
+Cette instabilité apparaît clairement lorsque l’on examine le graphique d’importance des variables. On observe un comportement atypique : la majorité des variables semble contrainte à une importance maximale relativement faible (environ 2.5), tandis que la variable *area_mean* présente une importance anormalement élevée (supérieure à 5). Plus préoccupant encore, la variable *perimeter_mean* affiche une valeur d’“importance” négative.
+
+D’un point de vue statistique, une importance de variable négative n’a généralement pas de signification directe. Dans la plupart des méthodes classiques, les mesures d’importance sont par construction non négatives. L’apparition d’une valeur négative suggère soit une confusion entre coefficient et importance, soit plus probablement dans ce contexte une forte instabilité du modèle liée à la multicolinéarité. Autrement dit, certaines variables corrélées se partagent la même information et entrent en concurrence pour expliquer la variable cible.
+
+Dans un tel scénario, le modèle peine à attribuer correctement l’effet observé à une variable plutôt qu’à une autre. Les variables corrélées peuvent alors se « voler » mutuellement l’information, entraînant des coefficients erratiques, des changements de signe inattendus et des mesures d’importance difficilement interprétables. Ce phénomène est un symptôme classique d’un modèle mal identifié sur le plan statistique.
+
+Ainsi, malgré des performances globales satisfaisantes, ce modèle souffre d’un problème structurel important. Son instabilité interne rend certaines prédictions potentiellement peu fiables, ce qui est particulièrement critique dans un contexte médical. Considérer ce modèle en l’état exposerait donc à des prédictions dangereuses pour les patientes, non pas en raison d’un manque de performance apparente, mais en raison d’une mauvaise compréhension et d’une mauvaise attribution des effets des variables.
+
+Ces constats justifient pleinement la nécessité de corriger la multicolinéarité avant de retenir un modèle final, que ce soit par la suppression de variables, la réduction de dimension ou l’utilisation de méthodes de régularisation.
+
+#### 1.5.3.3 Régression logistique binaire (avec filtrage corrélationnel)
+
+```{r, message=FALSE, warning=FALSE}
+
+# Résutats du modèle logistic avec filtrage corrélationnel
+log_res_corr <- train_log_model(data = cancer_train, option = "cor") 
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Résultats 
+table_format(log_res_corr$cv_metrics,
+             title = "Tableau 1 : Résultats de la validation croisée (modèle 2)")
+
+table_format(log_res_corr$final_metrics, 
+             title = "Tableau 2 : Résultats du modèle final (modèle 2)")
+
+table_format(log_res_corr$confusion_matrix, 
+             title = "Tableau 3 : Matrice de confusion (modèle 2)")
+!
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Importance variable
+log_res_corr$variable_importance_plot
+
+
+```
+
+**Note**:
+
+En supprimant l’ensemble des variables fortement corrélées (coefficient de corrélation supérieur à 0,9), on observe une amélioration nette de la stabilité du modèle, ainsi que des prédictions plus précises par rapport à la version précédente. Cette stabilité accrue renforce la confiance que l’on peut accorder aux estimations et aux résultats du modèle.
+
+Toutefois, cette approche n’est pas sans contrepartie. La suppression de variables corrélées comporte le risque de perdre une partie de l’information initialement contenue dans les données. D’un point de vue métier, il est donc essentiel d’évaluer si les variables écartées apportaient une information pertinente et irremplaçable pour la prise de décision.
+
+Malgré cette réserve, le modèle ainsi obtenu apparaît plus cohérent, plus robuste et globalement plus fiable que le modèle initial fortement affecté par la multicolinéarité.
+
+#### 1.5.3.4 Régression logistique binaire (avec réduction de dimension)
+
+```{r, message=FALSE, warning=FALSE}
+
+# Modèle logistic avec ACP
+log_res_pca <- train_log_model(data = cancer_train, option = "acp")
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Résultats 
+table_format(log_res_pca$cv_metrics,
+             title = "Tableau 1 : Résultats de la validation croisée (modèle 3)")
+
+table_format(log_res_pca$final_metrics,
+             title = "Tableau 2 : Résultats du modèle final (modèle 3)")
+
+table_format(log_res_pca$confusion_matrix, 
+             title = "Tableau 3 : Matrice de confusion (modèle 3)")
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Importance variable
+log_res_pca$variable_importance_plot
+
+
+```
+
+**Note**:
+
+Nous appliquons une Analyse en Composantes Principales (ACP / PCA) sur l’ensemble des variables numériques. Les nouvelles variables obtenues, appelées composantes principales, sont par construction orthogonales, c’est-à-dire non corrélées entre elles. Nous conservons uniquement le nombre de composantes nécessaire pour expliquer 95 % de la variance totale des données, afin de préserver l’essentiel de l’information initiale.
+
+Les résultats obtenus sont très proches de ceux du modèle basé sur le filtrage par corrélation, et restent nettement supérieurs à ceux du premier modèle affecté par une forte multicolinéarité. Cela confirme l’efficacité de la réduction de dimension pour stabiliser les estimations et améliorer les performances du modèle.
+
+L’inconvénient majeur de cette approche réside toutefois dans la perte d’interprétabilité. Les composantes principales sont des combinaisons linéaires de variables initiales, ce qui rend plus difficile l’interprétation directe des effets d’un point de vue métier. Par ailleurs, dans cet exemple, nous ne détaillons pas le fonctionnement interne de la PCA ni la construction des composantes ; ces aspects seront abordés plus en détail dans une section ultérieure.
+
+#### 1.5.3.5 Régression logistique binaire (avec combinaisons des variables)
+
+```{r, message=FALSE, warning=FALSE}
+
+# Nuage de points
+cancer |> select(-diagnosis) |> 
+  DataExplorer::plot_scatterplot(by="radius_mean")
+
+
+```
+
+***Note** :*
+
+*On observe que la variable radius_mean est fortement corrélée avec les variables area_mean et perimeter_mean. Nous allons donc supprimer radius_mean pour éviter la redondance d'information.*
+
+```{r, message=FALSE, warning=FALSE}
+
+# Nuage de points après suppression de la variable radius_mean
+cancer |> select(-c(diagnosis, radius_mean)) |> 
+  DataExplorer::plot_scatterplot(by="area_mean")
+
+
+```
+
+***Note** :*
+
+*Après suppression de la variable radius_mean, une forte corrélation persiste entre area_mean et perimeter_mean. Nous allons donc construire une nouvelle variable égale à la moyenne de ces deux mesures. Il aurait été possible de le faire dès le premier modèle, mais l’objectif ici était de montrer, étape par étape, différentes façons de gérer le problème.*
+
+```{r, message=FALSE, warning=FALSE}
+
+# Nuage de points après construction de la variable
+cancer_subet <- cancer |> select(-radius_mean) |> 
+  mutate(area_perimeter_mean = area_mean + perimeter_mean /2) |>
+  select(-c(area_mean, perimeter_mean))
+
+cancer_subet |> select(-diagnosis) |> 
+  DataExplorer::plot_scatterplot(by="area_perimeter_mean")
+
+
+```
+
+#### 1.5.7 Spécification & Entrainement du modèle
+
+```{r, message=FALSE, warning=FALSE}
+
+# Split data 
+set.seed(1234)
+cancer_split <- initial_split(cancer_subet, prop = 0.8, strata = diagnosis)
+cancer_train <- training(cancer_split)
+cancer_test <- testing(cancer_split)
+
+# Cross-validation
+set.seed(2345)
+cancer_cv <- vfold_cv(cancer_train, v=20)
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+
+# Modèle logistic 2
+log_res_2 <- train_log_model(data = cancer_train, option = "simple")
+
+
+
+```
+
+```{r}
+
+# Résultats 
+table_format(log_res_2$cv_metrics,
+             title = "Tableau 1 : Résultats de la validation croisée (modèle 4)")
+
+table_format(log_res_2$final_metrics,
+             title = "Tableau 2 : Résultats du modèle final (modèle 4)")
+
+table_format(log_res_2$confusion_matrix,
+             title = "Tableau 3 : Matrice de confusion (modèle 4)")
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Importance variable
+log_res_2$variable_importance_plot
+
+
+```
+
+***Note** :*
+
+*Après la suppression de la variable radius_mean et la création de la variable area_perimeter_mean, on constate que notre modèle est globalement performant et inspire confiance par rapport à notre tout premier modèle.*
+
+#### 1.5.8 Comparaison des modèles
+
+#### 1.5.9 Résultats test (modèle 2, 3 et 4)
+
+```{r, message=FALSE, warning=FALSE}
+
+# Comparaison des modèles 
+table_format(log_res_corr$final_metrics,
+             title = "Tableau 2 : Résultats du modèle final (modèle 2)")
+
+table_format(log_res_pca$final_metrics,
+             title = "Tableau 2 : Résultats du modèle final (modèle 3)")
+
+table_format(log_res_2$final_metrics,
+             title = "Tableau 2 : Résultats du modèle final (modèle 4)")
+
+
+```
+
+#### 1.5.10 Matrice de confusion (modèle 2, 3 et 4)
+
+```{r, message=FALSE, warning=FALSE}
+
+table_format(log_res_corr$confusion_matrix,
+             title = "Tableau 3 : Matrice de confusion (modèle 2)")
+table_format(log_res_pca$confusion_matrix,
+             title = "Tableau 3 : Matrice de confusion (modèle 3)")
+table_format(log_res_2$confusion_matrix,
+             title = "Tableau 3 : Matrice de confusion (modèle 4)")
+
+
+```
+
+### 1.6 Conclusion
+
+Dans cette section, notre objectif était de montrer comment réduire l’effet de la multicolinéarité dans un modèle en utilisant des méthodes simples. Plusieurs approches ont été testées, et l’on constate que toutes les méthodes appliquées ont produit des résultats plus stables et plus fiables que notre modèle de référence (modèle 1).
+
+D’autres méthodes peuvent également être utilisées pour traiter ce problème, mais comme je le dis souvent : il vaut mieux appliquer une méthode simple, efficace et compréhensible dont vous pouvez expliquer le fonctionnement et les limites plutôt que d’utiliser des techniques plus sophistiquées que vous ne maîtrisez pas. J’espère que ce petit tutoriel vous sera utile.
+
+## **Chapitre 2 : Le machine learning en quelques mots**
+
+### **2.1 Introduction**
+
+L’objectif fondamental du machine learning est d’entraîner un modèle capable de généraliser à partir des données, c’est-à-dire de produire des prédictions fiables sur de nouvelles observations. Selon la nature du problème, il peut s’agir de prédire une classe (problème de classification) ou une valeur numérique (problème de régression).
+
+En pratique, tout l’enjeu du machine learning consiste à réduire l’erreur de prédiction et à rapprocher autant que possible les sorties du modèle de la réalité observée. Toutefois, un bon modèle ne se juge pas uniquement sur sa capacité à apprendre les données d’entraînement, mais surtout sur sa capacité à bien se comporter sur des données inconnues.
+
+C’est dans ce contexte que les métriques de performance jouent un rôle central. Elles permettent d’évaluer objectivement la qualité d’un modèle, d’identifier ses points faibles et de guider son amélioration.
+
+Parmi les outils les plus utilisés en machine learning, les langages R et Python occupent une place prépondérante. Dans cet ouvrage, nous travaillerons avec R et son écosystème moderne tidymodels, qui offre un cadre structuré et reproductible pour l’entraînement et l’évaluation des modèles. Nous présenterons pas à pas les différentes étapes du processus, les métriques essentielles et les bonnes pratiques à adopter.
+
+L’objectif est de vous rendre autonomes dans la construction de modèles de machine learning robustes, interprétables et reproductibles avec R.
+
+### **2.2 Les métriques que tout data scientist doit maîtriser**
+
+Évaluer un modèle de machine learning ne se limite pas à déterminer s’il « fonctionne » ou non. Les métriques de performance sont des outils indispensables pour :
+
+-    mesurer la qualité des prédictions
+-    comparer plusieurs modèles ou configurations,
+-    orienter les choix méthodologiques et les améliorations futures.
+-    Le choix des métriques dépend étroitement du type de problème considéré :
+-    classification, lorsqu’on cherche à prédire une catégorie ;
+-    régression, lorsqu’on cherche à prédire une valeur numérique.
+
+### **2.2.1 Les métriques pour la classification**
+
+La classification consiste à prédire une classe (par exemple : *malade vs sain*, *spam vs non-spam*). Les métriques suivantes sont couramment utilisées pour évaluer la qualité des prédictions.
+
+**Accuracy (Exactitude)**
+
+-    Pourquoi : mesure la proportion globale de prédictions correctes.
+-    Quand : pertinente lorsque les classes sont équilibrées.
+
+**Precision (Précision)**
+
+-    Pourquoi : indique la proportion de prédictions positives qui sont correctes.
+-    Quand : essentielle lorsque le coût d’un faux positif est élevé (par exemple en diagnostic médical).
+
+**Recall (Rappel ou Sensibilité)**
+
+-    Pourquoi : mesure la capacité du modèle à détecter les vrais positifs.
+-   Quand : cruciale lorsque les faux négatifs doivent être minimisés (détection de fraude, maladies graves).
+
+**F1-score**
+
+-    Pourquoi : combine la précision et le rappel en une seule métrique.
+-    Quand : recommandé lorsque les classes sont déséquilibrées et qu’un compromis est nécessaire.
+
+**ROC AUC (Area Under the Curve)**
+
+-    Pourquoi : évalue la capacité du modèle à distinguer les classes, indépendamment du seuil de décision.
+-    Quand : utile pour comparer plusieurs modèles de classification.
+
+**Matrice de confusion**
+
+-    Pourquoi : fournit une vision détaillée des erreurs (vrais positifs, faux positifs, faux négatifs, vrais négatifs).
+
+-    Quand : indispensable pour comprendre précisément le comportement du modèle.
+
+### **2.2.2 Les métriques pour la régression**
+
+La régression vise à prédire une valeur numérique (par exemple : le prix d’un bien immobilier ou une mesure physique). Les métriques suivantes permettent d’évaluer la précision des prédictions.
+
+**Mean Absolute Error (MAE)**
+
+-   Pourquoi : mesure l’erreur moyenne en valeur absolue.
+-   Quand : utile pour interpréter directement l’écart moyen entre prédiction et réalité.
+
+**Mean Squared Error (MSE)**
+
+-    Pourquoi : pénalise fortement les grandes erreurs.
+-   Quand : recommandé lorsque les erreurs importantes doivent être évitées.
+
+**Root Mean Squared Error (RMSE)**
+
+-    Pourquoi : racine carrée du MSE, exprimée dans la même unité que la variable cible.
+-   Quand : facilite l’interprétation dans le contexte métier
+
+**R² (Coefficient de détermination)**
+
+-    Pourquoi : indique la proportion de la variance expliquée par le modèle.
+-   Quand : utile pour évaluer la qualité globale d’un modèle de régression.
+
+En résumé, les métriques constituent la boussole du data scientist : elles permettent d’évaluer la fiabilité d’un modèle, de comparer différentes approches et d’orienter les décisions méthodologiques.
+
+### **2.3 Présentation de tidymodels**
+
+tidymodels est un écosystème de packages R dévéloppé par Max Kuhn conçu pour simplifier la création, l’entraînement et l’évaluation de modèles de machine learning. Il s’appuie sur la philosophie du tidyverse, qui privilégie la cohérence, la lisibilité et la reproductibilité du code.
+
+Les principaux avantages de tidymodels sont les suivants :
+
+-    Cohérence : une interface unifiée pour une grande variété d’algorithmes (régression, classification, arbres, réseaux de neurones, etc.).
+-    Reproductibilité : des workflows clairs, traçables et adaptés aux projets collaboratifs.
+-    Flexibilité : une intégration naturelle avec d’autres packages R tels que *dplyr*, *ggplot2* et *recipes*.
+-    Bonnes pratiques : une séparation explicite des étapes de prétraitement, de modélisation et d’évaluation.
+-    Évolutivité : la possibilité de passer d’expérimentations simples à des pipelines complexes tout en conservant une logique uniforme
+
+Ainsi, tidymodels constitue un cadre particulièrement adapté à l’apprentissage du machine learning, tout en restant suffisamment puissant pour des projets appliqués de grande envergure. Avec ses multiples [algorithmes](https://www.tidymodels.org/find/parsnip/), tidymodels est une boîte à outils moderne qui simplifie et standardise le machine learning dans R. Pour apprendre plus, consultez ce [lien](https://www.tidymodels.org/).
+
+### **2.4 Validation des modèles : éviter les pièges du surapprentissage**
+
+Construire un modèle performant sur les données d’entraînement ne garantit pas qu’il se comportera correctement sur de nouvelles données. Un modèle peut apprendre trop fidèlement les particularités du jeu d’entraînement, y compris le bruit, et perdre sa capacité de généralisation. Ce phénomène est connu sous le nom de surapprentissage (overfitting).
+
+À l’inverse, un modèle trop simple peut ne pas capturer les structures essentielles des données : on parle alors de sous-apprentissage (underfitting). La validation des modèles vise précisément à trouver un équilibre entre ces deux extrêmes.
+
+#### **2.4.1 Séparation des données : entraînement, validation et test**
+
+La première étape consiste à séparer le jeu de données en plusieurs parties :
+
+-   Jeu d’entraînement (training set) : utilisé pour ajuster les paramètres du modèle ;
+-   Jeu de validation (validation set) : utilisé pour comparer les modèles et ajuster les hyperparamètres ;
+-   Jeu de test (test set) : utilisé uniquement à la fin pour évaluer la performance finale.
+
+Cette séparation permet d’obtenir une estimation plus réaliste des performances du modèle sur des données jamais vues auparavant.
+
+#### **2.4.2 La validation croisée (Cross-Validation)**
+
+La validation croisée est une méthode plus robuste pour évaluer un modèle, en particulier lorsque la taille du jeu de données est limitée. Le principe est simple :\
+le jeu de données est divisé en plusieurs sous-ensembles appelés *folds*.
+
+Dans le cas le plus courant, la validation croisée en k plis (k-fold cross-validation) :
+
+-   les données sont divisées en *k* parties de taille similaire ;
+-   le modèle est entraîné sur *k-1* plis et évalué sur le pli restant ;
+-   l’opération est répétée *k* fois, chaque pli servant une fois de jeu de validation ;
+-   les performances sont ensuite moyennées.
+
+Cette approche permet de réduire la dépendance à un seul découpage des données et fournit une estimation plus stable et plus fiable des performances du modèle.
+
+#### **2.4.3 Validation croisée stratifiée**
+
+Dans les problèmes de classification, en particulier lorsque les classes sont déséquilibrées, il est recommandé d’utiliser une validation croisée stratifiée. Cette variante garantit que la proportion de chaque classe est approximativement la même dans chaque pli, ce qui permet d’obtenir une évaluation plus représentative du comportement réel du modèle.
+
+#### **2.4.4 Le réglage des hyperparamètres**
+
+De nombreux algorithmes de machine learning possèdent des hyperparamètres, c’est-à-dire des paramètres qui ne sont pas appris automatiquement par le modèle (par exemple : profondeur d’un arbre, taux de régularisation, nombre de voisins, etc.).
+
+La validation croisée est couramment utilisée pour comparer différentes valeurs d’hyperparamètres à l’aide de techniques telles que :
+
+-   la recherche sur grille (grid search) ;
+-   la recherche aléatoire (random search).
+
+Ces méthodes permettent d’identifier la configuration offrant le meilleur compromis entre performance et complexité du modèle.
+
+#### **2.4.5 Biais, variance et compromis fondamental**
+
+La validation croisée s’inscrit dans une problématique plus générale connue sous le nom de compromis biais-variance :
+
+-   un modèle trop simple présente un biais élevé ;
+-   un modèle trop complexe présente une variance élevée.
+
+L’objectif du data scientist est de trouver un modèle suffisamment complexe pour capturer les structures des données, sans pour autant devenir trop sensible aux fluctuations aléatoires.
+
+#### **2.4.6 Bonnes pratiques en validation**
+
+Quelques principes essentiels doivent être respectés :
+
+-    ne jamais utiliser le jeu de test pour ajuster le modèle ;
+-   effectuer le prétraitement des données à l’intérieur de la validation croisée ;
+-    choisir des métriques adaptées au problème métier ;
+-    privilégier des modèles interprétables lorsque le contexte l’exige.
+
+Dans l’écosystème tidymodels, ces bonnes pratiques sont intégrées nativement à travers les concepts de *recipes*, *resampling* et *workflows*, facilitant ainsi la mise en place de pipelines fiables et reproductibles.
+
+### **2.5 Cycle de vie d’un projet de machine learning**
+
+Un projet de machine learning ne se résume pas à l’entraînement d’un algorithme. Il s’inscrit dans un cycle de vie structuré, composé de plusieurs étapes interdépendantes. Comprendre ce cycle est essentiel pour construire des modèles pertinents, robustes et exploitables dans un contexte réel.
+
+Chaque étape répond à un objectif précis et conditionne la qualité des étapes suivantes.
+
+1.  **Définition du problème :** cette étape consiste à formuler clairement la question à laquelle le modèle doit répondre. Il s’agit d’identifier le type de problème (classification, régression, etc.), les objectifs métier, les contraintes opérationnelles et les métriques de performance pertinentes. Une mauvaise définition du problème conduit presque systématiquement à un modèle inutile, même techniquement performant.
+
+2.  **Collecte des données (Data Collection) :** les données constituent la matière première du projet. Cette étape vise à identifier les sources de données disponibles, à en évaluer la qualité et à s’assurer de leur pertinence par rapport au problème posé. Des données insuffisantes, biaisées ou non représentatives limiteront fortement les performances du modèle.
+
+3.  **Exploration des données (Exploratory Data Analysis – EDA) :** l’analyse exploratoire permet de comprendre la structure des données, d’identifier les distributions, les relations entre variables, les valeurs aberrantes et les données manquantes. L’EDA joue un rôle central : elle guide les choix méthodologiques et permet d’anticiper les difficultés futures.
+
+4.  **Nettoyage des données (Data Cleaning) :** Cette étape consiste à corriger ou traiter les problèmes identifiés lors de l’EDA : valeurs manquantes, anomalies, incohérences, doublons ou erreurs de mesure. Un nettoyage rigoureux est indispensable, car un modèle apprend directement à partir des données qui lui sont fournies.
+
+5.  **Sélection des variables explicatives (Feature Selection) :** L’objectif est d’identifier les variables les plus informatives pour la prédiction, tout en réduisant la redondance et le bruit. Cette étape contribue à améliorer la performance, la stabilité et l’interprétabilité du modèle, notamment en limitant des phénomènes tels que la multicolinéarité.
+
+6.  **Modélisation (Modeling) :** La phase de modélisation consiste à choisir les algorithmes appropriés, à entraîner les modèles, à régler les hyperparamètres et à évaluer les performances à l’aide de méthodes de validation rigoureuses. Plusieurs modèles sont souvent comparés afin de sélectionner celui offrant le meilleur compromis entre performance et complexité.
+
+7.  **Déploiement (Deployment) :** Une fois validé, le modèle peut être intégré dans un environnement de production (API, application, système décisionnel). Cette étape inclut également la surveillance des performances dans le temps, la gestion des dérives de données et la mise à jour du modèle lorsque cela devient nécessaire.
+
+Ce cycle de vie n’est pas strictement linéaire : il est itératif. Les résultats obtenus à une étape peuvent conduire à revisiter les étapes précédentes. C’est cette démarche itérative qui permet d’améliorer progressivement la qualité et la fiabilité des modèles de machine learning.
+
+***Figure 2.5*** : Machine Learning Life-Cycle
+
+1.  <div>
+
+    ![ *Source : image google*](images/circle_ml.png){fig-align="center" width="550"}
+
+    </div>
+
+## Chapitre 3 : Le Machine Learning en pratique
+
+Dans ce chapitre, nous entraînerons trois algorithmes de *machine learning* sur un jeu de données bien connu relatif au cancer du sein, téléchargeable [ici](https://www.kaggle.com/datasets/imtkaggleteam/breast-cancer).
+
+L’objectif est de montrer comment réaliser un projet de *data science* de A à Z. Nous suivrons les différentes étapes présentées dans le chapitre précédent.
+
+### 3.1 Définition du problème
+
+Nous sommes ici face à un problème de classification binaire : prédire si une tumeur mammaire est bénigne ou maligne à partir de caractéristiques morphologiques extraites d’images issues de biopsies. Le cancer du sein étant l’un des cancers les plus répandus chez la femme et un enjeu majeur de santé publique, disposer d’un modèle fiable constitue un atout important pour l’aide au diagnostic. Pour les plus curieux sur le sujet du cancer, consultez [ici](https://www.who.int/fr/news-room/fact-sheets/detail/breast-cancer).
+
+L’objectif du projet est de développer un modèle de machine learning capable d’atteindre des performances élevées. Les métriques cibles sont les suivantes :
+
+-   Accuracy \> 90 %
+-   Sensitivity (Recall positif) \> 90 %
+-   Specificity \> 90 %
+-   Precision \> 90 %
+
+Dans un contexte médical, l’enjeu principal est de maximiser la détection des vrais positifs (patients réellement atteints). En effet, rater un cas positif peut avoir des conséquences très graves, voire mortelles. À l’inverse, prédire à tort qu’une patiente est atteinte d’un cancer entraîne du stress, des examens supplémentaires et des coûts médicaux élevés. En tant que data scientists, nous devons donc être pleinement conscients des implications éthiques, humaines et économiques liées à nos choix de modélisation.
+
+Il est également essentiel d’identifier les futurs utilisateurs du modèle :
+
+-   Les médecins (principalement) ?
+-   Des techniciens d’imagerie ou des chercheurs ?
+
+Enfin, plusieurs questions devront être clarifiées pour le déploiement :
+
+-   Le modèle sera-t-il déployé en production ?
+-   Sous quelle forme : API, service cloud, intégration dans un outil interne ?
+-   Quel fournisseur cloud sera utilisé et quels seront les coûts associés ?
+-   Faut-il prévoir le développement d’une application interne (interface web, outil de visualisation, tableau de bord) ?
+-   Quelle est la durée estimée du projet et quelles en sont les différentes phases ?
+
+En réalité, il n’existe ni formule miracle ni approche universelle. L’essentiel est que vous, en tant que data scientist, compreniez clairement les enjeux ainsi que les risques associés à vos analyses. Il est primordial de bien définir le problème et ses limites, avec vos propres mots, afin d’en maîtriser toutes les dimensions.
+
+Gardez à l’esprit que l’objectif principal est d’être capable de défendre votre projet à tout moment, que ce soit sur le plan méthodologique, technique ou éthique.
+
+### 3.2 Collecte de données
+
+Le jeu de données provient de la Wisconsin Breast Cancer Dataset (WBCD). Taille de l’échantillon : 569 patientes.
+
+Variable cible :
+
+-   diagnosis : B (Benign) ou M (Malignant).
+
+Variables explicatives (30 au total) : Ces variables décrivent des caractéristiques géométriques et texturales des noyaux cellulaires mesurés sur des images de biopsie :
+
+-   Moyenne des mesures (par ex. radius_mean, texture_mean, …)
+-   Écart-type des mesures (par ex. radius_se, texture_se, …)
+-   Valeurs extrêmes ("worst") (par ex. radius_worst, texture_worst, …)
+
+### 3.3 Exploration de données (EDA)
+
+L’EDA (Exploratory Data Analysis) est une étape qui consiste à **visualiser**, **résumer** et **interpréter** les informations cachées dans les données collectées.
+
+Il s’agit d’une phase cruciale en science des données, car elle permet d’extraire des indicateurs essentiels et des mesures statistiques nécessaires à la construction d’un modèle fiable. L’EDA offre une compréhension approfondie des différentes variables de l’ensemble de données, ainsi que des relations, corrélations ou patterns qui peuvent exister entre elles.
+
+En somme, l’analyse exploratoire pose les fondations du projet : elle oriente les choix méthodologiques, guide la préparation des données et permet d’anticiper les difficultés potentielles. Elle repond principalement à la question suivante : Que racontent réellement les données ?
+
+#### 3.3.1 Packages
+
+```{r}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+#===========#
+# Packages  #
+#===========#
+library(DataExplorer)
+library(tidyverse)
+library(flextable)
+library(brulee)
+library(visdat)
+library(naniar)
+library(here)
+library(dlookr)
+library(gt)
+
+
+```
+
+#### 3.3.2 Importation des données 
+
+```{r}
+
+# Importation des données 
+library(dplyr) 
+library(gt)
+
+# chemin relatif  
+lien <- "~/Projets_ML/Cancer_du_sein"
+
+# Dataset 
+cancer <- read.csv(paste(lien, "data/initial/cancer.csv", 
+                         sep = "/"), sep = ",")
+
+
+
+```
+
+```{r}
+
+#=========================#
+#  Fonction format table  #
+#=========================#
+table_format <- function(data, title = "", width_px = 500,
+                         font_size = 12, padding_px = 2) {
+  data |>
+    tab_header(title = title) |>
+    tab_options(
+      table.width = px(width_px),
+      data_row.padding = px(padding_px),
+      column_labels.font.size = px(font_size),
+      table.font.size = px(font_size)
+    )
+}
+
+```
+
+```{r}
+
+# Affichages des 10 premières lignes 
+cancer_des <- cancer |> head(10) |> gt()  
+table_format(cancer_des, 
+             title = "Tableau 1 : Jeu de données (N=569)") 
+
+
+```
+
+```{r}
+
+# shape 
+dim(cancer) # Le dataset comporte 569 lignes et 33 colonnes
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Type des colonnes 
+str(cancer)
+
+
+# Notre variable cible "diagnosis" est de type facteur codée en ("B", "M"). 
+
+# Pour ce tutoriel, nous travaillerons avec la caractéristique explimées en moyenne. 
+
+```
+
+#### 3.3.3 Recodage & inspection des données 
+
+```{r}
+
+# Recodage de la variable cible & et sélection de caractéristique
+cancer <- cancer |> 
+  tibble() |> 
+  select(ends_with("mean"), diagnosis) |> 
+  mutate(diagnosis = ifelse(cancer$diagnosis=="M",1,0),  
+         across(diagnosis, as.factor)) 
+
+
+```
+
+Après avoir recodé la variable cible et sélectionné les caractériques, nous cherchons à savoir s'il existe éventuellemennt des valeurs manquantes dans le dataset.
+
+```{r}
+
+# Méthode classique 
+cancer |> 
+  is.na() |> 
+  sum()
+
+```
+
+```{r}
+
+# Visualisation des données manquantes
+library(naniar)
+
+cancer |> gg_miss_var() # Aucune données manquantes détéctée
+
+```
+
+Nous allons maintenant, examamiser individuellement nos variables.
+
+#### 3.3.4 Analyse univariée & bivariée
+
+```{r, message=FALSE, warning=FALSE}
+
+# Analyse univariée
+library(DataExplorer)
+library(dlookr)
+library(sjPlot)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Description de la variable cible 
+plot_frq(cancer$diagnosis, 
+         geom.size = 0.5,
+         geom.colors = "darkgray",
+         axis.title = "cancer du sein",
+         title = "Figure 1 : Distribution de la variable cible") 
+
+```
+
+```{r}
+# Diagnostique numérique 
+cancer_diag <- cancer |> diagnose_numeric() |> gt()
+
+
+cancer_diag |> table_format(
+  title = "Tableau 2 : Diagnostique des caractéristiques
+  numériques")
+
+
+```
+
+```{r}
+
+# Histogrammes 
+cancer |> plot_histogram(
+title = "Fidure 2 : Distribution des caractéristiques numériques")
+
+```
+
+**Note** :
+
+Les mesures de taille (radius, perimeter, area) présentent une grande dispersion et des outliers, indiquant la présence de tumeurs extrêmement volumineuses dans certains cas. Les variables décrivant l’irrégularité des contours (concavity, concave points, compactness) sont très asymétriques et comportent plusieurs zéros, ce qui reflète des contours réguliers pour les tumeurs bénignes mais une forte irrégularité pour les tumeurs malignes. Les variables plus stables comme smoothness, symmetry ou fractal_dimension varient moins mais comportent malgré tout quelques valeurs extrêmes.
+
+```{r}
+# Unalyse bivariée 
+cancer |> 
+  plot_boxplot(by="diagnosis",
+  title = "Figur 3 : Distribution des caractéristque selon la variale cible"
+  )
+
+```
+
+**Note** :
+
+On peut observer des valeurs aberrantes sur l’ensemble des variables. Cependant, nous ne les traiterons pas immédiatement. Cette étape sera réalisée après avoir obtenu une première estimation des performances de nos modèles.
+
+L’idée est d’évaluer si leur traitement entraîne une amélioration significative des résultats, ce que je vous recommande vivement. Cela vous permettra de mieux comprendre comment vos modèles sont impactés.
+
+```{r, message=FALSE, warning=FALSE}
+# Analyse de la corrélation
+cancer |> 
+  select(-diagnosis)|> 
+  plot_scatterplot(by = "radius_mean", 
+                   title = "Figure 4 : Nuage des points")
+  
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+library(ggplot2)
+library(rlang)
+
+plot_all_scatter <- function(data, 
+                             ref_var = "perimeter_mean", 
+                             grp = "diagnosis") {
+  
+  for (col in names(data)) {
+    
+    if (col %in% c(ref_var, grp)) next
+    
+    p <- ggplot(data, 
+                aes(x = .data[[ref_var]], 
+                    y = .data[[col]], color = .data[[grp]]
+                  )) +
+      
+      geom_point(alpha = 0.6) +
+      labs(
+        title = paste("Scatter plot :", ref_var, "vs", col),
+        x = ref_var,
+        y = col
+      ) +
+      theme_minimal()
+    
+    print(p)
+  }
+}
+
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Scatterplot en fcontion de la variable cible 
+plot_all_scatter(data = cancer)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+library(ggstatsplot)
+
+
+# Fonction pour réaliser des tests non paramétriques 
+tests_plots <- function(data, depVar, type = "np",
+                        palette = "Dark2") {
+  
+ 
+  data[[depVar]] <- as.factor(data[[depVar]])
+  
+  # Sélection des variables numériques
+  num_vars <- names(data)[sapply(data, is.numeric)]
+  num_vars <- setdiff(num_vars, depVar) 
+  
+  if (length(num_vars) == 0)stop("Aucune variable numérique
+                                  trouvée.")
+  
+  plots <- list()
+  
+  # Boucle for sur les variables numériques
+  for (y_var in num_vars) {
+    
+    p <- ggbetweenstats(
+      data = data,
+      x = !!sym(depVar),   
+      y = !!sym(y_var),   
+      type = type,
+      palette = palette,
+      title = paste("Comparaison de", y_var, "selon", depVar)
+    )
+    
+    plots[[y_var]] <- p
+  }
+  
+  return(plots)
+}
+
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Résultats 
+tests_plots(data = cancer, depVar = "diagnosis")
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+# Matrice de corrélation 
+cancer |> select(-diagnosis) |> 
+  plot_correlation(title = "Figure 5 : Matrice de corrélation")
+
+
+```
+
+**Note** :
+
+Relations très fortes (corrélation \> 0.90):
+
+-   `perimeter_mean` \<-\> `radius_mean` : 0.9977
+-   `area_mean` \<-\> `radius_mean` : 0.9881
+-   `area_mean` \<-\> `perimeter_mean` : 0.9872
+
+Ces trois variables décrivent directement la taille ou l’extension de la tumeur, ce qui explique leur corrélation quasi parfaite. Elles apportent une information redondante.
+
+Corrélations fortes avec les mesures de forme
+
+-   `concave.points_mean` \<-\> `radius_mean` : 0.8170
+-   `concave.points_mean` \<-\> `perimeter_mean` : 0.8464
+-   `concavity_mean` \<-\> `radius_mean` : 0.6669
+-   `compactness_mean` \<-\> `radius_mean` : 0.4923
+
+Les tumeurs plus grandes tendent aussi à présenter des concavités plus marquées.
+
+### 3.4 Sélection des variables explicatives (Feature selection)
+
+Suite à notre analyse exploratoire, nous avons obtenu une vision plus claire de la structure du jeu de données ainsi que des interactions entre les différentes variables. Parmi elles, la variable `radius_mean` retient particulièrement notre attention. Elle présente en effet une corrélation très élevée avec plusieurs variables décrivant la taille de la tumeur, ainsi qu’avec certaines variables liées à sa forme.
+
+Ces observations laissent penser que `radius_mean` pourrait contribuer de manière importante à la multicolinéarité, ce qui se traduirait par un VIF (Variance Inflation Factor) élevée. Dans un premier temps, nous choisissons donc de supprimer cette variable afin de limiter cet effet.
+
+Nous nous intéressons ensuite aux variables `area_mean` et `perimeter_mean`, qui présentent elles aussi une forte corrélation. Pour réduire l’impact de cette redondance tout en conservant l’information essentielle, nous créons une nouvelle variable, `area_perimeter_mean`, définie comme la moyenne de ces deux mesures.
+
+Il est important de préciser que cette approche n’a pas pour objectif de fournir une solution médicale définitive. Elle vise plutôt à illustrer, dans un cadre pédagogique, différentes stratégies permettant d’atténuer la multicolinéarité dans un modèle.
+
+### 3.5 Traitement & Evaluation de modèles de machine learning 
+
+#### 3.5.1 Spliter les données en train et test set
+
+```{r}
+#==================#
+#  Sample dataset  #
+#==================#
+library(tidymodels)
+
+# Split data into train and test set 
+set.seed(1234)
+cancer_split <- initial_split(cancer_mean, strata = diagnosis)
+cancer_train <- training(cancer_split)
+cancer_test <- testing(cancer_split)
+
+# Bootstrape method
+
+set.seed(2345)
+cancer_cv <- vfold_cv(cancer_train, v=20)
+
+cancer_cv
+
+```
+
+#### 3.5.1 Préparation & spécification du modèle
+
+```{r}
+#========#
+# Recipe #
+#========#
+model_rec <- recipe(diagnosis~., data = cancer_train) |>
+  step_normalize(all_numeric_predictors()) |> 
+  step_corr(all_predictors(), threshold = 0.95) |> 
+  step_nzv(all_predictors())
+
+
+prep_rec <- prep(model_rec)
+cancer_train_bake <- bake(prep_rec, new_data = cancer_train)
+
+```
+
+#### 3.5.2 Random Forest
+
+```{r}
+#=======================#
+#  Model specification  #
+#=======================#
+random_spec <- rand_forest(mtry = tune(), min_n = tune(), trees = tune())|>
+  set_engine("ranger") |> 
+  set_mode("classification")
+  
+
+random_wf <- workflow() |> 
+  add_recipe(model_rec) |> 
+  add_model(random_spec)
+
+random_wf
+
+```
+
+```{r}
+#==================#
+#  Fitting modele  #
+#==================#
+library(finetune)
+  
+doParallel::registerDoParallel()
+
+set.seed(234)
+random_rs <- tune_race_anova(
+  random_wf, 
+  cancer_cv, 
+  grid = 10, 
+  metrics = metric_set(sensitivity), 
+  control = control_race(verbose_elim = TRUE)
+)
+
+```
+
+```{r}
+random_rs |> autoplot()
+
+```
+
+```{r}
+#==============#
+# Models plots #
+#==============#
+plot_race(random_rs)
+
+```
+
+```{r}
+#=================#
+# Show best model #
+#=================#
+show_best(random_rs) |> gt()
+
+```
+
+```{r}
+#===============================#
+#  Final fitting & evaluation   #
+#===============================#
+
+cancer_metrics <- metric_set(accuracy, sensitivity, specificity, precision,
+                             roc_auc)
+
+random_best <- random_rs |> select_best(metric = "sensitivity")
+
+random_final <- random_wf |> finalize_workflow(random_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+```
+
+```{r}
+#============#
+#  Metrics   #
+#============#
+random_metrics <- random_final |> collect_metrics() |> gt()
+random_metrics
+
+```
+
+```{r}
+#================#
+#  Predictions   #  
+#================#
+predict <- random_final |> collect_predictions() |> gt()
+predict
+
+```
+
+```{r}
+#===================#
+# Confusion matrix  #
+#===================#
+random_final |> conf_mat_resampled() |> flextable()
+
+
+```
+
+#### 3.5.3 Xgboost
+
+```{r}
+#=======================#
+#  Model specification  #
+#=======================#
+xgboost_spec <- boost_tree(trees = tune(), min_n = tune(), mtry = tune(),
+                            tree_depth = tune(), learn_rate = tune()) |> 
+  set_mode("classification") |> 
+  set_engine("xgboost")
+  
+
+xgboost_wf <- workflow() |> 
+  add_recipe(model_rec) |> 
+  add_model(xgboost_spec)
+
+xgboost_wf
+
+```
+
+```{r}
+#==================#
+#  Fitting modele  #
+#==================#
+library(finetune)
+library(xgboost)
+
+doParallel::registerDoParallel()
+
+set.seed(234)
+xgboost_rs <- tune_race_anova(
+  xgboost_wf, 
+  cancer_cv, 
+  grid = 10, 
+  metrics = metric_set(sensitivity), 
+  control = control_race(verbose_elim = TRUE)
+)
+
+```
+
+```{r}
+xgboost_rs |> autoplot()
+
+```
+
+```{r}
+#==============#
+# Models plots #
+#==============#
+plot_race(xgboost_rs)
+
+```
+
+```{r}
+#=================#
+# Show best model #
+#=================#
+show_best(xgboost_rs) |> gt()
+
+```
+
+```{r}
+#===============================#
+#  Final fitting & evaluation   #
+#===============================# 
+xgboost_best <- xgboost_rs |> select_best(metric = "sensitivity")
+
+xgboost_final <- xgboost_wf |> finalize_workflow(xgboost_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+```
+
+```{r}
+#============#
+#  Metrics   #
+#============#
+xgboost_metrics <- xgboost_final |> collect_metrics() |> gt()
+xgboost_metrics 
+
+```
+
+```{r}
+#================#
+#  Predictions   #  
+#================#
+xgboost_final |> collect_predictions() |> gt()
+
+```
+
+```{r}
+#===================#
+# Confusion matrix  #
+#===================#
+xgboost_final |> conf_mat_resampled() |> flextable()
+
+```
+
+#### 3.5.4 Multiple loyers perceptrons (MLP)
+
+```{r}
+
+# Spécifier le modèle
+mlp_rec <- recipe(diagnosis ~ ., data = cancer_train) |> 
+  step_nzv(all_predictors()) |> 
+  step_normalize(all_numeric_predictors()) |> 
+  step_corr(all_numeric_predictors(), threshold = 0.8)
+
+mlp_rec
+
+```
+
+```{r}
+
+mlp_spec <- mlp(
+  hidden_units = tune(),    
+  dropout = tune(),         
+  epochs = 200,             
+  learn_rate = tune(),      
+  activation = "relu") |> 
+  set_engine("brulee") |>  
+  set_mode("classification")
+
+
+mlp_wf <- workflow()  |> 
+  add_recipe(mlp_rec) |> 
+  add_model(mlp_spec)
+
+mlp_wf
+
+```
+
+```{r}
+
+# Grille aléatoire (plus flexible)
+set.seed(345)
+mlp_grid <- grid_latin_hypercube(
+  hidden_units(range = c(10, 30)),
+  dropout(range = c(0.1, 0.4)),
+  learn_rate(range = c(-3, -1)),
+  size = 20  
+)
+
+
+
+# Visualiser la grille
+mlp_grid %>% 
+  ggplot(aes(x = hidden_units, y = learn_rate, color = hidden_units, 
+             size = dropout))+
+  geom_point(alpha = 0.7) +
+  scale_color_viridis_c() +
+  theme_minimal() +
+  labs(title = "Grille d'hyperparamètres MLP")
+
+```
+
+```{r}
+
+set.seed(456)
+mlp_rs <- tune_race_anova(
+  object = mlp_wf,
+  resamples = cancer_cv,
+  grid = mlp_grid,
+  metrics = cancer_metrics,  
+  control = control_race(
+    verbose_elim = TRUE,
+    save_pred = TRUE
+  )
+)
+
+```
+
+```{r}
+#==============#
+# Models plots #
+#==============#
+plot_race(mlp_rs)
+
+```
+
+```{r}
+# Vérifier les résultats
+show_best(mlp_rs, metric = "sensitivity")
+```
+
+```{r}
+
+mlp_best <- mlp_rs |> select_best(metric = "sensitivity")
+mlp_final <- mlp_wf |> finalize_workflow(mlp_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+```
+
+```{r}
+#============#
+#  Metrics   #
+#============#
+mlp_metrics <- mlp_final |> collect_metrics() |> flextable()
+mlp_metrics
+
+```
+
+```{r}
+#================#
+#  Predictions   #  
+#================#
+mlp_final |> collect_predictions() 
+
+```
+
+```{r}
+#===================#
+# Confusion matrix  #
+#===================#
+mlp_final |> conf_mat_resampled()
+
+```
+
+### 3.6 Comparaison des modèles
+
+```{r}
+# Comparaison des modèles 
+random_metrics ; xgboost_metrics ; mlp_metrics
+
+```

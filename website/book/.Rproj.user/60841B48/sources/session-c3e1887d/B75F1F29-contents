@@ -1,0 +1,1416 @@
+## Chapitre 3 : Le Machine Learning en pratique
+
+Dans ce chapitre, nous entraînerons trois algorithmes de *machine learning* sur un jeu de données bien connu relatif au cancer du sein, téléchargeable [ici](https://www.kaggle.com/datasets/imtkaggleteam/breast-cancer).
+
+L’objectif est de montrer comment réaliser un projet de *data science* de A à Z. Nous suivrons les différentes étapes présentées dans le chapitre précédent.
+
+### Définition du problème
+
+Nous sommes ici face à un problème de classification binaire : prédire si une tumeur mammaire est bénigne ou maligne à partir de caractéristiques morphologiques extraites d’images issues de biopsies. Le cancer du sein étant l’un des cancers les plus répandus chez la femme et un enjeu majeur de santé publique, disposer d’un modèle fiable constitue un atout important pour l’aide au diagnostic. Pour les plus curieux sur le sujet du cancer, consultez [ici](https://www.who.int/fr/news-room/fact-sheets/detail/breast-cancer).
+
+L’objectif du projet est de développer un modèle de machine learning capable d’atteindre des performances élevées. Les métriques cibles sont les suivantes :
+
+-   Accuracy \> 90 %
+-   Sensitivity (Recall positif) \> 90 %
+-   Specificity \> 90 %
+-   Precision \> 90 %
+
+Dans un contexte médical, l’enjeu principal est de maximiser la détection des vrais positifs (patients réellement atteints). En effet, rater un cas positif peut avoir des conséquences très graves, voire mortelles. À l’inverse, prédire à tort qu’une patiente est atteinte d’un cancer entraîne du stress, des examens supplémentaires et des coûts médicaux élevés. En tant que data scientists, nous devons donc être pleinement conscients des implications éthiques, humaines et économiques liées à nos choix de modélisation.
+
+Il est également essentiel d’identifier les futurs utilisateurs du modèle :
+
+-   Les médecins (principalement) ?
+-   Des techniciens d’imagerie ou des chercheurs ?
+
+Enfin, plusieurs questions devront être clarifiées pour le déploiement :
+
+-   Le modèle sera-t-il déployé en production ?
+-   Sous quelle forme : API, service cloud, intégration dans un outil interne ?
+-   Quel fournisseur cloud sera utilisé et quels seront les coûts associés ?
+-   Faut-il prévoir le développement d’une application interne (interface web, outil de visualisation, tableau de bord) ?
+-   Quelle est la durée estimée du projet et quelles en sont les différentes phases ?
+
+En réalité, il n’existe ni formule miracle ni approche universelle. L’essentiel est que vous, en tant que data scientist, compreniez clairement les enjeux ainsi que les risques associés à vos analyses. Il est primordial de bien définir le problème et ses limites, avec vos propres mots, afin d’en maîtriser toutes les dimensions.
+
+Gardez à l’esprit que l’objectif principal est d’être capable de défendre votre projet à tout moment, que ce soit sur le plan méthodologique, technique ou éthique.
+
+### Collecte de données
+
+Le jeu de données provient de la Wisconsin Breast Cancer Dataset (WBCD). Taille de l’échantillon : 569 patientes.
+
+Variable cible :
+
+-   diagnosis : B (Benign) ou M (Malignant).
+
+Variables explicatives (30 au total) : Ces variables décrivent des caractéristiques géométriques et texturales des noyaux cellulaires mesurés sur des images de biopsie :
+
+-   Moyenne des mesures (par ex. radius_mean, texture_mean, …)
+
+-   Écart-type des mesures (par ex. radius_se, texture_se, …)
+
+-   Valeurs extrêmes ("worst") (par ex. radius_worst, texture_worst, …)
+
+### Exploration de données (EDA)
+
+L’EDA (Exploratory Data Analysis) est une étape qui consiste à visualiser, résumer et interpréter les informations cachées dans les données collectées.
+
+Il s’agit d’une phase cruciale en science des données, car elle permet d’extraire des indicateurs essentiels et des mesures statistiques nécessaires à la construction d’un modèle fiable. L’EDA offre une compréhension approfondie des différentes variables de l’ensemble de données, ainsi que des relations, corrélations ou patterns qui peuvent exister entre elles.
+
+En somme, l’analyse exploratoire pose les fondations du projet : elle oriente les choix méthodologiques, guide la préparation des données et permet d’anticiper les difficultés potentielles. Elle repond principalement à la question suivante : Que racontent réellement les données ?
+
+#### Packages
+
+```{r}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+#===========#
+# Packages  #
+#===========#
+library(DataExplorer)
+library(tidyverse)
+library(flextable)
+library(brulee)
+library(visdat)
+library(naniar)
+library(here)
+library(dlookr)
+library(gt)
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Importation des données 
+library(dplyr) 
+library(gt)
+
+# chemin relatif  
+lien <- "~/Projets_ML/Cancer_du_sein"
+
+# Dataset 
+cancer <- read.csv(paste(lien, "data/initial/cancer.csv", 
+                         sep = "/"), sep = ",")
+
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+#=========================#
+#  Fonction format table  #
+#=========================#
+table_format <- function(data, title = "", width_px = 500,
+                         font_size = 12, padding_px = 2) {
+  data |>
+    tab_header(title = title) |>
+    tab_options(
+      table.width = px(width_px),
+      data_row.padding = px(padding_px),
+      column_labels.font.size = px(font_size),
+      table.font.size = px(font_size)
+    )
+}
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Affichages des 10 premières lignes 
+cancer_des <- cancer |> head(10) |> gt()  
+table_format(cancer_des, 
+             title = "Tableau 1 : Jeu de données (N=569)") 
+
+
+```
+
+```{r}
+
+# shape 
+dim(cancer) # Le dataset comporte 569 lignes et 33 colonnes
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Type des colonnes 
+str(cancer)
+
+
+# Notre variable cible "diagnosis" est de type facteur codée en ("B", "M"). 
+
+# Pour ce tutoriel, nous travaillerons avec la caractéristique explimées en moyenne. 
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Recodage de la variable cible & et sélection de caractéristique
+cancer <- cancer |> 
+  tibble() |> 
+  select(ends_with("mean"), diagnosis) |> 
+  mutate(diagnosis = ifelse(cancer$diagnosis=="M",1,0),  
+         across(diagnosis, as.factor)) 
+
+
+```
+
+**Note** :
+
+Après avoir recodé la variable cible et sélectionné les caractériques, nous cherchons à savoir s'il existe éventuellemennt des valeurs manquantes dans le dataset.
+
+```{r, message=FALSE, warning=FALSE}
+
+# Méthode classique 
+cancer |> 
+  is.na() |> 
+  sum()
+
+```
+
+```{r}
+
+# Visualisation des données manquantes
+library(naniar)
+
+cancer |> gg_miss_var() # Aucune données manquantes détéctée
+
+```
+
+**Note** : Nous allons maintenant, examamiser individuellement nos variables.
+
+```{r}
+
+# Analyse univariée
+library(DataExplorer)
+library(dlookr)
+library(sjPlot)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+# Description de la variable cible 
+library(sjPlot)
+
+plot_frq(cancer$diagnosis, geom.size = 0.5, 
+                 geom.colors = "darkgray",
+                 axis.title = "cancer du sein", 
+                 title = "Figure 1 : Distribution de la variable cible") 
+
+```
+
+```{r}
+# Diagnostique numérique 
+library(gt)
+
+cancer_diag <- cancer |> dlookr::diagnose_numeric() |> gt()
+
+
+cancer_diag |> table_format(
+  title = "Tableau 2 : Diagnostique des caractéristiques
+  numériques")
+
+
+```
+
+```{r}
+
+# Histogrammes 
+cancer |> plot_histogram(
+title = "Fidure 2 : Distribution des caractéristiques numériques")
+
+```
+
+**Note** :
+
+Les mesures de taille (radius, perimeter, area) présentent une grande dispersion et des outliers, indiquant la présence de tumeurs extrêmement volumineuses dans certains cas. Les variables décrivant l’irrégularité des contours (concavity, concave points, compactness) sont très asymétriques et comportent plusieurs zéros, ce qui reflète des contours réguliers pour les tumeurs bénignes mais une forte irrégularité pour les tumeurs malignes. Les variables plus stables comme smoothness, symmetry ou fractal_dimension varient moins mais comportent malgré tout quelques valeurs extrêmes.
+
+
+```{r}
+# Boxplots
+cancer |> 
+  plot_boxplot(by="diagnosis",
+  title = "Figur 3 : Distribution des caractéristque selon la variale cible"
+  )
+
+```
+
+**Note** :
+
+On peut observer des valeurs aberrantes sur l’ensemble des variables. Cependant, nous ne les traiterons pas immédiatement. Cette étape sera réalisée après avoir obtenu une première estimation des performances de nos modèles.
+
+L’idée est d’évaluer si leur traitement entraîne une amélioration significative des résultats, ce que je vous recommande vivement. Cela vous permettra de mieux comprendre comment vos modèles sont impactés.
+
+```{r}
+# Analyse de la corrélation
+cancer |> 
+  select(-diagnosis)|> 
+  plot_scatterplot(by = "radius_mean", 
+                   title = "Figure 4 : Nuage des points")
+  
+
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+
+library(ggplot2)
+library(rlang)
+
+plot_all_scatter <- function(data, 
+                             ref_var = "radius_mean", 
+                             grp = "diagnosis") {
+  
+  for (col in names(data)) {
+    
+    if (col %in% c(ref_var, grp)) next
+    
+    p <- ggplot(data, 
+                aes(x = .data[[ref_var]], 
+                    y = .data[[col]], color = .data[[grp]]
+                  )) +
+      
+      geom_point(alpha = 0.6) +
+      labs(
+        title = paste("Scatter plot :", ref_var, "vs", col),
+        x = ref_var,
+        y = col
+      ) +
+      theme_minimal()
+    
+    print(p)
+  }
+}
+
+
+
+```
+
+```{r}
+
+# Scatterplot en fcontion de la variable cible 
+plot_all_scatter(data = cancer)
+
+```
+
+```{r}
+# Matrice de corrélation 
+cancer |> 
+  plot_correlation(title = "Figure 5 : Matrice de corrélation")
+
+
+```
+
+**Note** :
+
+Relations très fortes (corrélation \> 0.90):
+
+-   `perimeter_mean` \<-\> `radius_mean` : 0.9977
+-   `area_mean` \<-\> `radius_mean` : 0.9881
+-   `area_mean` \<-\> `perimeter_mean` : 0.9872
+
+Ces trois variables décrivent directement la taille ou l’extension de la tumeur, ce qui explique leur corrélation quasi parfaite. Elles apportent une information redondante.
+
+Corrélations fortes avec les mesures de forme
+
+-   `concave.points_mean` \<-\> `radius_mean` : 0.8170
+-   `concave.points_mean` \<-\> `perimeter_mean` : 0.8464
+-   `concavity_mean` \<-\> `radius_mean` : 0.6669
+-   `compactness_mean` \<-\> `radius_mean` : 0.4923
+
+Les tumeurs plus grandes tendent aussi à présenter des concavités plus marquées.
+
+### Sélection des variables explicatives (Feature selection)
+
+Suite à notre analyse exploratoire, nous avons obtenu une vision plus claire de la structure du jeu de données ainsi que des interactions entre les différentes variables. Parmi elles, la variable `radius_mean` retient particulièrement notre attention. Elle présente en effet une corrélation très élevée avec plusieurs variables décrivant la taille de la tumeur, ainsi qu’avec certaines variables liées à sa forme.
+
+Ces observations laissent penser que `radius_mean` pourrait contribuer de manière importante à la multicolinéarité, ce qui se traduirait par un VIF (Variance Inflation Factor) élevée. Dans un premier temps, nous choisissons donc de supprimer cette variable afin de limiter cet effet.
+
+Nous nous intéressons ensuite aux variables `area_mean` et `perimeter_mean`, qui présentent elles aussi une forte corrélation. Pour réduire l’impact de cette redondance tout en conservant l’information essentielle, nous créons une nouvelle variable, `area_perimeter_mean`, définie comme la moyenne de ces deux mesures.
+
+Il est important de préciser que cette approche n’a pas pour objectif de fournir une solution médicale définitive. Elle vise plutôt à illustrer, dans un cadre pédagogique, différentes stratégies permettant d’atténuer la multicolinéarité dans un modèle.
+
+```{r, message=FALSE, warning=FALSE}
+
+# Creation de la variable area_perimeter_mean
+cancer_subset <- cancer |> select(-radius_mean) |> 
+  mutate(area_perimeter_mean = (area_mean + perimeter_mean)/2) |>
+  select(-c(area_mean, perimeter_mean))
+
+
+```
+
+### Entrainement & Evaluation 
+
+Nous entrainons quatre alogrithmes de machine learning : régression logistique, random forest, xgboost et MLP.
+
+#### Spliter le dataset 
+
+```{r, message=FALSE, warning=FALSE}
+
+#==================#
+#  Sample dataset  #
+#==================#
+library(tidymodels)
+
+# Split data into train and test set 
+set.seed(1234)
+cancer_split <- initial_split(cancer_subset, strata = diagnosis)
+cancer_train <- training(cancer_split)
+cancer_test <- testing(cancer_split)
+
+# Bootstrape method
+
+set.seed(2345)
+cv <- vfold_cv(cancer_train, v=20)
+
+
+```
+
+
+
+
+#### Préparation & spécification du modèle
+
+
+#### Régression logistique 
+
+
+```{r}
+
+# train_reg_log <- function(data, target, cv, data_split) {
+#   
+#   # Initialisation liste résultats
+#   resultats <- list()
+#   
+#   # Metrics
+#   metrics <- metric_set(accuracy, roc_auc, precision, sensitivity, specificity)
+#   
+#   # Recipe
+#   rec <- recipe(as.formula(paste(target, "~ .")), data = data) |>
+#     step_normalize(all_numeric_predictors()) |> 
+#     step_nzv(all_predictors())
+#   
+#   # Spécification du modèle
+#   log_spec <- logistic_reg() |>
+#     set_engine("glm")
+#   
+#   # Workflow
+#   log_wf <- workflow() |>
+#     add_recipe(rec) |>
+#     add_model(log_spec)
+#   
+#   # Entraînement avec resampling
+#   set.seed(234)
+#   log_rs <- fit_resamples(
+#     log_wf,
+#     resamples = cv,
+#     metrics = metrics
+#   )
+#   
+#   # Récupérer les métriques CV avec titre
+#   resultats$cv_metrics <- collect_metrics(log_rs) |>
+#     dplyr::select(-.config) |>
+#     gt() 
+#   
+#   # Meilleur modèle selon la sensibilité
+#   log_best <- select_best(log_rs, metric = "sensitivity")
+#   
+#   # Modèle final
+#   log_final <- log_wf |>
+#     finalize_workflow(log_best) |>
+#     last_fit(split = data_split, metrics = metrics)
+#   
+#   # Résultats du modèle final avec titre
+#   resultats$final_metrics <- log_final |>
+#     collect_metrics() |>
+#     dplyr::select(-.config) |>
+#     gt() 
+#   
+#   # Matrice de confusion avec titre
+#   resultats$confusion_matrix <- log_final |>
+#     conf_mat_resampled() |>
+#     gt() 
+#   
+#   # Importance des variables 
+#   log_fit <- log_final |> extract_fit_parsnip()
+#   
+#   importance <- broom::tidy(log_fit) |>
+#     dplyr::filter(term != "(Intercept)") |>
+#     dplyr::arrange(desc(abs(estimate)))
+#   
+#   resultats$variable_importance_plot <- importance |>
+#     ggplot2::ggplot(ggplot2::aes(x = reorder(term, abs(estimate)), 
+#                                  y = estimate, fill = estimate > 0)) +
+#     ggplot2::geom_col(show.legend = FALSE) +
+#     ggplot2::coord_flip() +
+#     ggplot2::labs(title = "Graphique 1 : Importance des variables (modèle 4)",
+#                   x = "Variables",
+#                   y = "Coefficient estimé") +
+#     ggplot2::theme_minimal()
+#   
+#   
+#   return(resultats)
+# }
+
+
+train_reg_log <- function(data, target, cv, data_split) {
+  
+  # Initialisation liste résultats
+  resultats <- list()
+  
+  # Metrics
+  metrics <- metric_set(accuracy, roc_auc, precision, sensitivity, specificity)
+  
+  # Recipe
+  rec <- recipe(as.formula(paste(target, "~ .")), data = data) |>
+    step_normalize(all_numeric_predictors()) |> 
+    step_nzv(all_predictors())
+  
+  # Spécification du modèle
+  spec <- logistic_reg() |>
+    set_engine("glm")
+  
+  # Workflow
+  wf <- workflow() |>
+    add_recipe(rec) |>
+    add_model(spec)
+  
+  # Entraînement avec resampling
+  set.seed(234)
+  rs <- fit_resamples(
+    wf,
+    resamples = cv,
+    metrics = metrics
+  )
+  
+  # Récupérer les métriques CV avec titre
+  resultats$cv_metrics <- collect_metrics(rs) |>
+    dplyr::select(-.config) |>
+    gt() 
+  
+  # Meilleur modèle selon la sensibilité
+  best <- select_best(rs, metric = "sensitivity")
+  
+  # Modèle final
+  final <- wf |>
+    finalize_workflow(best) |>
+    last_fit(split = data_split, metrics = metrics)
+  
+  # Résultats du modèle final avec titre
+  resultats$final_metrics <- final |>
+    collect_metrics() |>
+    dplyr::select(-.config) |>
+    gt() 
+  
+  # Matrice de confusion avec titre
+  resultats$confusion_matrix <- final |>
+    conf_mat_resampled() |>
+    gt() 
+  
+  # Importance des variables 
+  log_fit <- final |> extract_fit_parsnip()
+  
+  importance <- broom::tidy(log_fit) |>
+    dplyr::filter(term != "(Intercept)") |>
+    dplyr::arrange(desc(abs(estimate)))
+  
+  resultats$variable_importance_plot <- importance |>
+    ggplot2::ggplot(ggplot2::aes(x = reorder(term, abs(estimate)), 
+                                 y = estimate, fill = estimate > 0)) +
+    ggplot2::geom_col(show.legend = FALSE) +
+    ggplot2::coord_flip() +
+    ggplot2::labs(title = "Graphique 1 : Importance des variables (modèle 4)",
+                  x = "Variables",
+                  y = "Coefficient estimé") +
+    ggplot2::theme_minimal()
+  
+  
+  return(resultats)
+}
+
+
+```
+
+
+```{r}
+
+
+
+```
+
+
+
+
+```{r, message=FALSE, warning=FALSE}
+
+# Résultats régression logistique 
+log_res <- train_reg_log(data = cancer_train,
+                           target = "diagnosis", cv = cv,
+                           data_split = cancer_split)
+
+
+
+# Résultats 
+table_format(log_res$cv_metrics,
+             title = "Tableau 1 : Résultats de la validation croisée (modèle 1)")
+table_format(log_res$final_metrics,
+             title = "Tableau 2 : Résultats du modèle final (modèle 1)")
+table_format(log_res$confusion_matrix,
+             title = "Tableau 3 : Matrice de confusion (modèle 1)")
+
+
+```
+
+
+
+```{r}
+
+# Importance variable
+log_res$variable_importance_plot
+
+```
+
+
+
+
+#### Random Forest
+
+
+```{r}
+
+train_rf <- function(data, target, cv, data_split) {
+  
+  # Initialisation liste résultats
+  resultats <- list()
+  
+  # Metrics
+  metrics <- metric_set(accuracy, roc_auc, precision, sensitivity, specificity)
+  
+  # Recipe
+  rec <- recipe(as.formula(paste(target, "~ .")), data = data) |>
+    step_normalize(all_numeric_predictors()) |> 
+    step_nzv(all_predictors())
+  
+  # Spécification du modèle
+  spec <- rand_forest(mtry = tune(), min_n = tune(), trees = tune())|>
+    set_engine("ranger",importance = "impurity") |> 
+    set_mode("classification")
+
+  
+  # Workflow
+  wf <- workflow() |> 
+    add_recipe(rec) |> 
+    add_model(spec)
+  
+  # Entraînement avec resampling
+  library(finetune)
+  doParallel::registerDoParallel()
+  
+  set.seed(234)
+  rs <- tune_race_anova(
+    wf, 
+    cv, 
+    grid = 10, 
+    metrics = metric_set(sensitivity), 
+    control = control_race(verbose_elim = TRUE)
+  )
+  
+  # Récupérer les métriques CV avec titre
+  resultats$cv_metrics <- collect_metrics(rs) |>
+    dplyr::select(-.config) |>
+    gt() 
+  
+  # Meilleur modèle selon la sensibilité
+  best <- select_best(rs, metric = "sensitivity")
+  
+  # Modèle final
+  final <- wf |>
+    finalize_workflow(best) |>
+    last_fit(split = data_split, metrics = metrics)
+  
+  # Résultats du modèle final avec titre
+  resultats$final_metrics <- final |>
+    collect_metrics() |>
+    dplyr::select(-.config) |>
+    gt() 
+  
+  # Matrice de confusion avec titre
+  resultats$confusion_matrix <- final |>
+    conf_mat_resampled() |>
+    gt() 
+  
+    # Importance des variables
+  rf_fit <- final |> extract_fit_parsnip()
+  rf_model <- rf_fit$fit
+  
+  importance <- ranger::importance(rf_model)
+  
+  importance_df <- data.frame(
+    term = names(importance),
+    importance = importance) |> 
+    dplyr::arrange(desc(importance))
+  
+  resultats$variable_importance_plot <- 
+    ggplot2::ggplot(importance_df,
+    ggplot2::aes(x = reorder(term, importance), y = importance)) +
+    ggplot2::geom_col(fill = "steelblue") +
+    ggplot2::coord_flip() +
+    ggplot2::labs(title = "Importance des variables (Random Forest)",
+                  x = "Variables",
+                  y = "Score d’importance") +
+    ggplot2::theme_minimal()
+
+  
+  return(resultats)
+}
+
+
+```
+
+
+
+
+```{r, message=FALSE, warning=FALSE}
+
+# Résultats régression logistique 
+rf_res <- train_rf(data = cancer_train,
+                           target = "diagnosis", cv = cv,
+                           data_split = cancer_split)
+
+
+
+# Résultats 
+table_format(rf_res$cv_metrics,
+             title = "Tableau 1 : Résultats de la validation croisée (modèle 2)")
+table_format(rf_res$final_metrics,
+             title = "Tableau 2 : Résultats du modèle final (modèle 2)")
+table_format(rf_res$confusion_matrix,
+             title = "Tableau 3 : Matrice de confusion (modèle 2)")
+
+
+```
+
+
+
+```{r}
+
+# Importance variable
+rf_res$variable_importance_plot
+
+```
+
+
+
+
+
+#### Xgboost 
+
+```{r}
+
+train_xgb <- function(data, target, cv, data_split) {
+  
+  # Initialisation liste résultats
+  resultats <- list()
+  
+  # Metrics
+  metrics <- metric_set(accuracy, roc_auc, precision, sensitivity, specificity)
+  
+  # Recipe
+  rec <- recipe(as.formula(paste(target, "~ .")), data = data) |>
+    step_normalize(all_numeric_predictors()) |> 
+    step_nzv(all_predictors())
+  
+  # Spécification du modèle XGBoost
+  spec <- boost_tree(
+    trees = tune(), 
+    min_n = tune(), 
+    mtry = tune(),
+    tree_depth = tune(), 
+    learn_rate = tune()) |>
+    set_mode("classification") |> 
+    set_engine("xgboost")
+  
+  # Workflow
+  wf <- workflow() |> 
+    add_recipe(rec) |> 
+    add_model(spec)
+  
+  # Entraînement avec resampling
+  library(finetune)
+  doParallel::registerDoParallel()
+  
+  set.seed(234)
+  rs <- tune_race_anova(
+    wf, 
+    cv, 
+    grid = 10, 
+    metrics = metric_set(sensitivity), 
+    control = control_race(verbose_elim = TRUE)
+  )
+  
+  # Récupérer les métriques CV
+  resultats$cv_metrics <- collect_metrics(rs) |>
+    dplyr::select(-.config) |>
+    gt()
+  
+  # Meilleur modèle selon la sensibilité
+  best <- select_best(rs, metric = "sensitivity")
+  
+  # Modèle final
+  final <- wf |>
+    finalize_workflow(best) |>
+    last_fit(split = data_split, metrics = metrics)
+  
+  # Résultats du modèle final
+  resultats$final_metrics <- final |>
+    collect_metrics() |>
+    dplyr::select(-.config) |>
+    gt()
+  
+  # Matrice de confusion
+  resultats$confusion_matrix <- final |>
+    collect_predictions() |>
+    conf_mat(truth = !!sym(target), estimate = .pred_class) |>
+    as.data.frame() |>
+    gt()
+  
+  # Importance des variables (XGBoost)
+  xgb_fit <- final |> extract_fit_parsnip()
+  xgb_model <- xgb_fit$fit
+  
+  importance <- xgboost::xgb.importance(model = xgb_model)
+  
+  importance_df <- importance |>
+    dplyr::arrange(desc(Gain)) |>
+    dplyr::select(Feature, Gain)
+  
+  resultats$variable_importance_plot <- ggplot2::ggplot(
+    importance_df,
+    ggplot2::aes(x = reorder(Feature, Gain), y = Gain)
+  ) +
+    ggplot2::geom_col(fill = "darkorange") +
+    ggplot2::coord_flip() +
+    ggplot2::labs(
+      title = "Importance des variables (XGBoost)",
+      x = "Variables",
+      y = "Gain"
+    ) +
+    ggplot2::theme_minimal()
+  
+  return(resultats)
+}
+
+
+
+```
+
+
+
+
+```{r}
+
+# Résultats régression logistique 
+xgb_res <- train_xgb(data = cancer_train,
+                           target = "diagnosis", cv = cv,
+                           data_split = cancer_split)
+
+
+
+# Résultats 
+table_format(xgb_res$cv_metrics,
+             title = "Tableau 1 : Résultats de la validation croisée (modèle 3)")
+table_format(xgb_res$final_metrics,
+             title = "Tableau 2 : Résultats du modèle final (modèle 3)")
+table_format(xgb_res$confusion_matrix,
+             title = "Tableau 3 : Matrice de confusion (modèle 3)")
+
+
+```
+
+
+```{r}
+
+# Importance variable
+xgb_res$variable_importance_plot
+
+```
+
+
+
+
+
+
+
+
+## Construction du modèle 
+
+```{r}
+#==================#
+#  Sample dataset  #
+#==================#
+library(tidymodels)
+
+# Split data 
+set.seed(1234)
+cancer_split <- initial_split(cancer_subset, strata = diagnosis)
+cancer_train <- training(cancer_split)
+cancer_test  <- testing(cancer_split)
+
+# Cross-validation
+set.seed(2345)
+cancer_cv <- vfold_cv(cancer_train, v=20)
+
+# Metrics 
+cancer_metrics <- metric_set(accuracy, sensitivity, 
+                             specificity, precision,roc_auc)
+
+
+```
+
+ 
+```{r}
+#========#
+# Recipe #
+#========#
+model_rec <- recipe(diagnosis~., data = cancer_train) |>
+  step_normalize(all_numeric_predictors()) |> 
+  step_nzv(all_predictors())
+
+model_rec
+
+```
+
+
+
+#### Régression logistique binaire 
+
+```{r}
+#=======================#
+#  Model specification  #
+#=======================#
+log_spec <- logistic_reg() |>
+    set_engine("glm")
+  
+  # Workflow
+log_wf <- workflow() |>
+    add_recipe(model_rec) |>
+    add_model(log_spec)
+
+
+log_wf
+  
+```
+
+
+
+```{r, message=FALSE, warning=FALSE}
+#==================#
+#  Fitting modele  #
+#==================#
+set.seed(234)
+log_rs <- fit_resamples(
+  log_wf,
+  resamples = cancer_cv,
+  metrics = cancer_metrics
+  )
+  
+```
+
+
+
+```{r, message=FALSE, warning=FALSE}
+#===============================#
+#  Final fitting & evaluation   #
+#===============================#
+log_best <- log_rs |> select_best(metric = "sensitivity")
+
+log_final <- log_wf |> finalize_workflow(log_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+
+#============#
+#  Metrics   #
+#============#
+log_metrics <- log_final |> collect_metrics() |> 
+  select(- .config) |> 
+  gt()
+
+log_mat_conf <- log_final |> conf_mat_resampled() |> gt()
+
+
+#===============================#
+#  Mise en forme des résultats  #
+#=============#=================#
+table_format(log_metrics,title = "Tableau 1 : Performance après évaluation sur je de test - model_log")
+
+table_format(log_mat_conf, title = "Tableau 2 : CMatrice de confusion - model_log")
+
+
+```
+
+
+```{r}
+#==============================#
+#  Importance des variables    #  
+#==============================#
+
+# Extraction des coefficien 
+importance_var <- log_final |> 
+  extract_fit_parsnip()
+
+importance_var <- broom::tidy(importance_var) |>
+    filter(term != "(Intercept)") |>
+    arrange(desc(abs(estimate)))
+  
+# Graphique importance des variable 
+importance_var |>
+  ggplot(aes(x = reorder(term, abs(estimate)),
+             y = estimate, fill = estimate > 0)) +
+  geom_col(show.legend = FALSE) +
+  coord_flip() +
+  labs(title = "Importance des variables (Régression logistique)",
+                  x = "Variables",
+                  y = "Coefficient estimé") +
+  theme_minimal()
+
+  
+```
+
+
+
+
+#### Random forest 
+
+```{r}
+#=======================#
+#  Spécification modèle #
+#=======================#
+random_spec <- rand_forest(mtry = tune(), min_n = tune(), trees = tune())|>
+  set_engine("ranger", importance = "impurity") |> 
+  set_mode("classification")
+  
+
+random_wf <- workflow() |> 
+  add_recipe(model_rec) |> 
+  add_model(random_spec)
+
+random_wf
+
+```
+
+
+```{r}
+#==================#
+#  Fitting modele  #
+#==================#
+library(finetune)
+
+set.seed(234)
+random_rs <- tune_race_anova(
+  random_wf, 
+  cancer_cv, 
+  grid = 10, 
+  metrics = metric_set(sensitivity), 
+  control = control_race(verbose_elim = TRUE)
+)
+
+```
+
+
+```{r}
+random_rs |> autoplot()
+
+```
+
+
+
+
+```{r, message=FALSE, warning=FALSE}
+#=================#
+# Show best model #
+#=================#
+random_best <- show_best(random_rs) |> select(-.config) |>  gt()
+
+table_format(random_best, title = "Tableau 1 : Meilleur modèle lors de la CV - rf_model")
+
+```
+
+
+```{r, message=FALSE, warning=FALSE}
+#===============================#
+#  Final fitting & evaluation   #
+#===============================#
+
+random_best <- random_rs |> select_best(metric = "sensitivity")
+
+random_final <- random_wf |> finalize_workflow(random_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+
+#============#
+#  Metrics   #
+#============#
+random_metrics_test <- random_final |> collect_metrics() |> 
+  select(-.config)|> gt()
+
+random_conf_mat <- random_final |> conf_mat_resampled() |> gt()
+
+
+#===============================#
+#  Mise en forme des résultats  #
+#===============================#
+table_format(random_metrics_test, 
+             title = "Tableau 2 : Performance après test -  rf_model")
+
+table_format(random_conf_mat, 
+             title = "Tableau 3 : Matrice de confusion rf_model")
+
+
+```
+
+
+
+```{r}
+# Importance variables 
+library(ranger)
+
+importance_var_rf <- random_final |> extract_fit_parsnip()
+importance_var_rf <- importance_var_rf$fit
+importance_var_rf <- importance(importance_var_rf)
+  
+importance_var_df <- data.frame(
+  term = names(importance_var_rf),
+  importance = importance_var_rf) |> 
+  arrange(desc(importance_var_rf))
+
+
+# Plot 
+importance_var_df |>  ggplot(aes(x = reorder(term, importance), 
+                                 y = importance)) +
+  geom_col(fill = "steelblue") +
+  coord_flip() +
+  labs(title = "Importance des variables (Random Forest)",
+                  x = "Variables",
+                  y = "Score d’importance") +
+  theme_minimal()
+
+
+```
+
+
+
+
+
+#### Xgboost
+
+```{r}
+#=======================#
+#  Model specification  #
+#=======================#
+xgboost_spec <- boost_tree(trees = tune(), min_n = tune(), mtry = tune(),
+                            tree_depth = tune(), learn_rate = tune()) |> 
+  set_mode("classification") |> 
+  set_engine("xgboost")
+  
+
+xgboost_wf <- workflow() |> 
+  add_recipe(model_rec) |> 
+  add_model(xgboost_spec)
+
+xgboost_wf
+
+```
+
+
+```{r, message=FALSE, warning=FALSE}
+#==================#
+#  Fitting modele  #
+#==================#
+library(finetune)
+library(xgboost)
+
+doParallel::registerDoParallel()
+
+set.seed(234)
+xgboost_rs <- tune_race_anova(
+  xgboost_wf, 
+  cancer_cv, 
+  grid = 10, 
+  metrics = metric_set(sensitivity), 
+  control = control_race(verbose_elim = TRUE)
+)
+
+```
+
+
+```{r}
+xgboost_rs |> autoplot()
+
+```
+
+
+
+
+```{r, message=FALSE, warning=FALSE}
+#=================#
+# Show best model #
+#=================#
+
+xgboodt_best_cv <- show_best(xgboost_rs) |> 
+  select(-.config) |>  
+  gt()
+
+table_format(xgboodt_best_cv, 
+             title = "Tableau 1 : Meilleur modèle lors de la CV - xgb_model")
+
+```
+
+
+```{r}
+#===============================#
+#  Final fitting & evaluation   #
+#===============================#
+
+xgboost_best <- xgboost_rs |> select_best(metric = "sensitivity")
+
+xgboost_final <- xgboost_wf |> finalize_workflow(xgboost_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+
+#============#
+#  Metrics   #
+#============#
+xgb_metrics_test <- xgboost_final |> 
+  collect_metrics() |> 
+  select(-.config)|> 
+  gt()
+
+xgb_conf_mat <- xgboost_final |> 
+  conf_mat_resampled() |> 
+  gt()
+
+
+#===============================#
+#  Mise en forme des résultats  #
+#===============================#
+table_format(xgb_metrics_test, 
+             title = "Tableau 2 : Performance après test - xgb_model")
+
+table_format(xgb_conf_mat, 
+             title = "Tableau 3 : Matrice de confusion - xgb_model")
+
+```
+
+
+
+```{r}
+# Importance variables 
+xgb_fit <- xgboost_final |> extract_fit_parsnip()
+xgb_model <- xgb_fit$fit
+  
+importance <- xgboost::xgb.importance(model = xgb_model)
+  
+  importance_df <- importance |>
+    dplyr::arrange(desc(Gain)) |>
+    dplyr::select(Feature, Gain)
+  
+ggplot2::ggplot(
+    importance_df,
+    ggplot2::aes(x = reorder(Feature, Gain), y = Gain)
+  ) +
+    ggplot2::geom_col(fill = "darkorange") +
+    ggplot2::coord_flip() +
+    ggplot2::labs(
+      title = "Importance des variables (XGBoost)",
+      x = "Variables",
+      y = "Gain"
+    ) +
+    ggplot2::theme_minimal()
+
+```
+
+
+
+
+
+
+## Multiple loyers perceptrons
+
+
+```{r}
+
+mlp_spec <- mlp(
+  hidden_units = tune(),    
+  dropout = tune(),         
+  epochs = 200,             
+  learn_rate = tune(),      
+  activation = "relu") |> 
+  set_engine("brulee") |>  
+  set_mode("classification")
+
+
+mlp_wf <- workflow()  |> 
+  add_recipe(model_rec) |> 
+  add_model(mlp_spec)
+
+mlp_wf
+
+```
+
+```{r}
+
+# Grille aléatoire (plus flexible)
+set.seed(345)
+mlp_grid <- grid_latin_hypercube(
+  hidden_units(range = c(10, 30)),
+  dropout(range = c(0.1, 0.4)),
+  learn_rate(range = c(-3, -1)),
+  size = 20  
+)
+
+
+
+# Visualiser la grille
+mlp_grid %>% 
+  ggplot(aes(x = hidden_units, y = learn_rate, color = hidden_units, 
+             size = dropout))+
+  geom_point(alpha = 0.7) +
+  scale_color_viridis_c() +
+  theme_minimal() +
+  labs(title = "Grille d'hyperparamètres MLP")
+
+```
+
+
+```{r}
+
+set.seed(456)
+mlp_rs <- tune_race_anova(
+  object = mlp_wf,
+  resamples = cancer_cv,
+  grid = mlp_grid,
+  metrics = cancer_metrics,  
+  control = control_race(
+    verbose_elim = TRUE,
+    save_pred = TRUE
+  )
+)
+
+```
+
+```{r}
+#==============#
+# Models plots #
+#==============#
+plot_race(mlp_rs)
+
+```
+
+```{r}
+# Vérifier les résultats
+show_best(mlp_rs, metric = "sensitivity")
+```
+
+```{r}
+
+mlp_best <- mlp_rs |> select_best(metric = "sensitivity")
+mlp_final <- mlp_wf |> finalize_workflow(mlp_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+```
+
+
+```{r}
+#============#
+#  Metrics   #
+#============#
+mlp_metrics <- mlp_final |> collect_metrics() |> flextable()
+mlp_metrics
+
+```
+
+```{r}
+#================#
+#  Predictions   #  
+#================#
+mlp_final |> collect_predictions() 
+
+```
+
+```{r}
+#===================#
+# Confusion matrix  #
+#===================#
+mlp_final |> conf_mat_resampled()
+
+```
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+

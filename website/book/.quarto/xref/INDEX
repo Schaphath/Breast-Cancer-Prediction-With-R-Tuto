@@ -1,0 +1,23 @@
+{
+  "index.qmd": {
+    "index.html": "6853cc74"
+  },
+  "intro.qmd": {
+    "intro.html": "7b9e808c"
+  },
+  "summary.qmd": {
+    "summary.html": "88955260"
+  },
+  "references.qmd": {
+    "references.html": "663a27ec"
+  },
+  "mais_abord.qmd": {
+    "mais_abord.html": "85bed003"
+  },
+  "consequences.qmd": {
+    "consequences.html": "2df8c8b8"
+  },
+  "chp2.qmd": {
+    "chp2.html": "387bfab7"
+  }
+}

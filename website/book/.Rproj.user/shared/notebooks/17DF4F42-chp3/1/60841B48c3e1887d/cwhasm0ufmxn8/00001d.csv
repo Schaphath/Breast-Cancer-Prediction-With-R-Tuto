@@ -1,0 +1,3 @@
+"0","table_format(log_metrics,title = ""Tableau 1 : Performance après évaluation sur je de test model_log"")
+"
+"0","table_format(mat_conf, title = ""Tableau 2 : CMatrice de confusion model_log"")"

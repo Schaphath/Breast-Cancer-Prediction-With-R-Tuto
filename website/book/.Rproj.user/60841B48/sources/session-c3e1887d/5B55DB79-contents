@@ -1,0 +1,386 @@
+## Chapitre 3 : Entrainement d'algorithmes de machine learning
+
+### Packages 
+
+```{r}
+#===========#
+# Packages  #
+#===========#
+library(DataExplorer)
+library(tidyverse)
+library(flextable)
+library(brulee)
+library(visdat)
+library(naniar)
+library(here)
+library(dlookr)
+library(gt)
+
+
+```
+
+### Spliter les données en jeu d'entrainement et de test
+
+```{r}
+#==================#
+#  Sample dataset  #
+#==================#
+library(tidymodels)
+
+# Split data into train and test set 
+set.seed(1234)
+cancer_split <- initial_split(cancer_mean, strata = diagnosis)
+cancer_train <- training(cancer_split)
+cancer_test <- testing(cancer_split)
+
+# Bootstrape method
+
+set.seed(2345)
+cancer_cv <- vfold_cv(cancer_train, v=20)
+
+cancer_cv
+
+```
+
+### Préparation & spécification du modèle 
+
+```{r}
+#========#
+# Recipe #
+#========#
+model_rec <- recipe(diagnosis~., data = cancer_train) |>
+  step_normalize(all_numeric_predictors()) |> 
+  step_corr(all_predictors(), threshold = 0.8) |> 
+  step_nzv(all_predictors())
+
+
+prep_rec <- prep(model_rec)
+cancer_train_bake <- bake(prep_rec, new_data = cancer_train)
+
+```
+
+### Random Forest
+
+```{r}
+#=======================#
+#  Model specification  #
+#=======================#
+random_spec <- rand_forest(mtry = tune(), min_n = tune(), trees = tune())|>
+  set_engine("ranger") |> 
+  set_mode("classification")
+  
+
+random_wf <- workflow() |> 
+  add_recipe(model_rec) |> 
+  add_model(random_spec)
+
+random_wf
+
+```
+
+```{r}
+#==================#
+#  Fitting modele  #
+#==================#
+library(finetune)
+  
+doParallel::registerDoParallel()
+
+set.seed(234)
+random_rs <- tune_race_anova(
+  random_wf, 
+  cancer_cv, 
+  grid = 10, 
+  metrics = metric_set(sensitivity), 
+  control = control_race(verbose_elim = TRUE)
+)
+
+```
+
+```{r}
+random_rs |> autoplot()
+
+```
+
+```{r}
+#==============#
+# Models plots #
+#==============#
+plot_race(random_rs)
+
+```
+
+```{r}
+#=================#
+# Show best model #
+#=================#
+show_best(random_rs) |> gt()
+
+```
+
+```{r}
+#===============================#
+#  Final fitting & evaluation   #
+#===============================#
+
+cancer_metrics <- metric_set(accuracy, sensitivity, specificity, precision,
+                             roc_auc)
+
+random_best <- random_rs |> select_best(metric = "sensitivity")
+
+random_final <- random_wf |> finalize_workflow(random_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+```
+
+```{r}
+#============#
+#  Metrics   #
+#============#
+random_metrics <- random_final |> collect_metrics() |> gt()
+random_metrics
+
+```
+
+```{r}
+#================#
+#  Predictions   #  
+#================#
+predict <- random_final |> collect_predictions() |> gt()
+predict
+
+```
+
+```{r}
+#===================#
+# Confusion matrix  #
+#===================#
+random_final |> conf_mat_resampled() |> flextable()
+
+
+```
+
+### Xgboost
+
+```{r}
+#=======================#
+#  Model specification  #
+#=======================#
+xgboost_spec <- boost_tree(trees = tune(), min_n = tune(), mtry = tune(),
+                            tree_depth = tune(), learn_rate = tune()) |> 
+  set_mode("classification") |> 
+  set_engine("xgboost")
+  
+
+xgboost_wf <- workflow() |> 
+  add_recipe(model_rec) |> 
+  add_model(xgboost_spec)
+
+xgboost_wf
+
+```
+
+```{r}
+#==================#
+#  Fitting modele  #
+#==================#
+library(finetune)
+library(xgboost)
+
+doParallel::registerDoParallel()
+
+set.seed(234)
+xgboost_rs <- tune_race_anova(
+  xgboost_wf, 
+  cancer_cv, 
+  grid = 10, 
+  metrics = metric_set(sensitivity), 
+  control = control_race(verbose_elim = TRUE)
+)
+
+```
+
+```{r}
+xgboost_rs |> autoplot()
+
+```
+
+```{r}
+#==============#
+# Models plots #
+#==============#
+plot_race(xgboost_rs)
+
+```
+
+```{r}
+#=================#
+# Show best model #
+#=================#
+show_best(xgboost_rs) |> gt()
+
+```
+
+```{r}
+#===============================#
+#  Final fitting & evaluation   #
+#===============================# 
+xgboost_best <- xgboost_rs |> select_best(metric = "sensitivity")
+
+xgboost_final <- xgboost_wf |> finalize_workflow(xgboost_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+```
+
+```{r}
+#============#
+#  Metrics   #
+#============#
+xgboost_metrics <- xgboost_final |> collect_metrics() |> gt()
+xgboost_metrics 
+
+```
+
+```{r}
+#================#
+#  Predictions   #  
+#================#
+xgboost_final |> collect_predictions() |> gt()
+
+```
+
+```{r}
+#===================#
+# Confusion matrix  #
+#===================#
+xgboost_final |> conf_mat_resampled() |> flextable()
+
+```
+
+### Multiple loyers perceptrons (MLP)
+
+```{r}
+
+# Spécifier le modèle
+mlp_rec <- recipe(diagnosis ~ ., data = cancer_train) |> 
+  step_nzv(all_predictors()) |> 
+  step_normalize(all_numeric_predictors()) |> 
+  step_corr(all_numeric_predictors(), threshold = 0.8)
+
+mlp_rec
+
+```
+
+```{r}
+
+mlp_spec <- mlp(
+  hidden_units = tune(),    
+  dropout = tune(),         
+  epochs = 200,             
+  learn_rate = tune(),      
+  activation = "relu") |> 
+  set_engine("brulee") |>  
+  set_mode("classification")
+
+
+mlp_wf <- workflow()  |> 
+  add_recipe(mlp_rec) |> 
+  add_model(mlp_spec)
+
+mlp_wf
+
+```
+
+```{r}
+
+# Grille aléatoire (plus flexible)
+set.seed(345)
+mlp_grid <- grid_latin_hypercube(
+  hidden_units(range = c(10, 30)),
+  dropout(range = c(0.1, 0.4)),
+  learn_rate(range = c(-3, -1)),
+  size = 20  
+)
+
+
+
+# Visualiser la grille
+mlp_grid %>% 
+  ggplot(aes(x = hidden_units, y = learn_rate, color = hidden_units, 
+             size = dropout))+
+  geom_point(alpha = 0.7) +
+  scale_color_viridis_c() +
+  theme_minimal() +
+  labs(title = "Grille d'hyperparamètres MLP")
+
+```
+
+```{r}
+
+set.seed(456)
+mlp_rs <- tune_race_anova(
+  object = mlp_wf,
+  resamples = cancer_cv,
+  grid = mlp_grid,
+  metrics = cancer_metrics,  
+  control = control_race(
+    verbose_elim = TRUE,
+    save_pred = TRUE
+  )
+)
+
+```
+
+```{r}
+#==============#
+# Models plots #
+#==============#
+plot_race(mlp_rs)
+
+```
+
+```{r}
+# Vérifier les résultats
+show_best(mlp_rs, metric = "sensitivity")
+```
+
+```{r}
+
+mlp_best <- mlp_rs |> select_best(metric = "sensitivity")
+mlp_final <- mlp_wf |> finalize_workflow(mlp_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+```
+
+```{r}
+#============#
+#  Metrics   #
+#============#
+mlp_metrics <- mlp_final |> collect_metrics() |> flextable()
+mlp_metrics
+
+```
+
+```{r}
+#================#
+#  Predictions   #  
+#================#
+mlp_final |> collect_predictions() 
+
+```
+
+```{r}
+#===================#
+# Confusion matrix  #
+#===================#
+mlp_final |> conf_mat_resampled()
+
+```
+
+### Comparaison des modèles 
+
+```{r}
+# Comparaison des modèles 
+random_metrics ; xgboost_metrics ; mlp_metrics
+
+```

@@ -1,0 +1,857 @@
+---
+author: "SK"
+format:
+  html:
+    code-fold: true
+    code-summary: "Afficher le code"
+    code-tools: true
+execute:
+  echo: true
+  warning: false
+  message: false
+knitr:
+  opts_chunk:
+    results: 'asis'   # permet à flextable de sortir son HTML correctement
+editor: visual
+---
+
+
+
+
+
+### Introduction
+
+
+Dans ce mini‑tutoriel, je montre comment gérer la présence de multicolinéarité dans vos datasets, en vous présentant quelques méthodes simples pour réduire son effet dans vos projets de machine learning, en utilisant le langage de programmation R et sa célèbre librairie tidymodels. J’espère que cela vous sera utile.
+
+### Mais d’abord, qu’est‑ce que la multicolinéarité ?
+
+Le mot multicolinéarité est composé de deux termes : multiple et colinéarité. Dans le dictionnaire, multiple désigne ce qui se produit ou existe plusieurs fois. Colinéarité, terme mathématique, qui décrit une situation où deux variables explicatives sont fortement corrélées entre elles.
+
+Par conséquent, la multicolinéarité signifie que plusieurs variables indépendantes sont fortement corrélées. Autrement dit, elles transmettent la même information au modèle.
+
+### Quelles sont les conséquences ?
+
+Lorsque deux (ou plusieurs) variables explicatives d’un modèle sont corrélées, on dit que le modèle souffre de multicolinéarité. Les conséquences de cette situation sont faciles à comprendre à l’aide de la figure 1. Celle-ci présente deux cas de figure :
+
+-   À gauche, les variables X1 et X2 sont faiblement corrélées
+
+-   À droite, les variables X1 et X2 sont fortement corrélées
+
+Lorsque deux variables sont fortement associées, l’intersection de leur diagramme de Venne est importante : elles partagent une grande partie de leur information. Ainsi, l’information indépendante disponible pour estimer individuellement chaque coefficient devient très faible. Cette pauvreté d’information se traduit par une **augmentation du niveau d’incertitude**, qui est correctement captée par une hausse de l’erreur-type des coefficients.
+
+En d’autres termes, lorsqu’on développe un modèle, l’objectif est d’estimer l’effet propre de chaque variable indépendante. Cependant, en présence de multicolinéarité, certaines variables partagent la même information (zone grise de l’image B) qu’il devient difficile de distinguer leur contribution respective.
+
+Si vous étiez à la place du modèle, à quelle variable attribueriez-vous l’effet observé : X1 ou X2 ? Difficile de choisir n'est pas ? L’incertitude est trop grande.
+
+Eh bien, le modèle ressent exactement la même difficulté. Il tente alors d’intégrer les deux variables, mais comme elles apportent une information redondante, cela **augmente l’incertitude dans l’estimation des paramètres**.
+
+Pour aller plus loin consultez ce [lien](https://www.ibm.com/fr-fr/think/topics/multicollinearity#:~:text=La%20multicolin%C3%A9arit%C3%A9%20emp%C3%AAche%20les%20mod%C3%A8les,mod%C3%A8les%20et%20en%20les%20surajustant.) .
+
+![Figure 1 : Régression multiple en présence de collinéarité. Les cercles représentent la variation dans les variables explicatives. La régression multiple calcule les coefficients de régression en ignorant la variation commune des variables explicatives, soit l’intersection du diagramme de Venne (*Image tirée du live de Vincent Arel-Bundock, Analyse causale et méthodes quantitatives*).](images/diagramme%20de%20verne%20.png){fig-align="center"}
+
+### Comment réduire l’effet de la multicolinéarité ?
+
+Plusieurs méthodes permettent d’atténuer l’impact de la multicolinéarité dans un modèle de machine learning. Ici, je vous montres les méthodes les plus simples mais éfficaces :
+
+#### **-** Supprimer les variables redondantes
+
+Lorsque deux variables apportent essentiellement la même information, il est souvent préférable d’en retirer une. Cela simplifie le modèle et stabilise les coefficients.
+
+#### **- Réduire la dimension**
+
+Des techniques comme la PCA (Analyse en Composantes Principales) ou d’autres méthodes de projection permettent de transformer les variables corrélées en un petit nombre de composantes indépendantes.
+
+#### **- Combiner les variables**
+
+Dans certains cas, il est possible de créer une nouvelle variable qui capture l’information commune (par exemple : moyenne, ratio, somme). Cette approche conserve l’information tout en limitant la redondance.
+
+Cette liste n’est pas exhaustive, mais il vaut mieux utiliser des méthodes que vous pouvez expliquer et justifier clairement. Un bon modèle n’est pas seulement performant, il doit aussi être compréhensible et défendable.
+
+
+
+
+
+
+
+```{r}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE)
+```
+
+
+
+### Importation & préparation des données
+
+```{r, message=FALSE, warning=FALSE}
+
+library(dplyr) 
+library(gt)
+
+# Lien  
+lien <- "~/Projets_ML/Cancer_du_sein"
+
+# Dataset 
+cancer <- read.csv(paste(lien, "data/initial/cancer.csv", sep = "/"), 
+                   header = TRUE, sep = ",")
+
+cancer <- cancer |> 
+  tibble() |> 
+  select(ends_with("mean"), diagnosis) |> 
+  mutate(diagnosis = ifelse(cancer$diagnosis=="M",1,0),  
+         across(diagnosis, as.factor)) 
+
+
+```
+
+
+```{r}
+
+# Fonction format table 
+table_format <- function(data, title = "",
+                         width_px = 500,
+                         font_size = 12,
+                         padding_px = 2) {
+  data |>
+    tab_header(title = title) |>
+    tab_options(
+      table.width = px(width_px),
+      data_row.padding = px(padding_px),
+      column_labels.font.size = px(font_size),
+      table.font.size = px(font_size)
+    )
+}
+
+
+# Les 10 premières lignes 
+cancer_des <- cancer |> head(10) |> gt()  
+table_format(cancer_des, title = "Tableau 1 : Jeu de données (N=569)") 
+
+```
+
+
+### Analyse exploratoire des données (EDA)
+
+```{r}
+# Description de la variable cible 
+sjPlot::plot_frq(cancer$diagnosis, geom.size = 0.5, 
+                 geom.colors = "darkgray",axis.title = "cancer du sein", 
+                 title = "Figure 2 : Distribution de la variable cible") 
+
+```
+
+
+```{r}
+
+# Diagnostique numérique 
+library(gt)
+
+cancer_diag <- cancer |> dlookr::diagnose_numeric() |> gt()
+table_format(cancer_diag, title = "Tableau 2 : Description des caractéristiques numériques")
+
+```
+
+
+**Note** :
+
+Les mesures de taille (radius, perimeter, area) présentent une grande dispersion et des outliers, indiquant la présence de tumeurs extrêmement volumineuses dans certains cas.
+Les variables décrivant l’irrégularité des contours (concavity, concave points, compactness) sont très asymétriques et comportent plusieurs zéros, ce qui reflète des contours réguliers pour les tumeurs bénignes mais une forte irrégularité pour les tumeurs malignes. Les variables plus stables comme smoothness, symmetry ou fractal_dimension varient moins mais comportent malgré tout quelques valeurs extrêmes.
+
+
+
+```{r}
+
+# Boxplots
+cancer |> 
+  DataExplorer::plot_boxplot(by="diagnosis", 
+  title = "Figur 3 : Distribution des caractéristque selon la variale cible" )
+
+```
+
+
+
+**Note** :
+
+On peut observer des valeurs abérrantes sur l'ensemble des variables.
+Mais, nous n'allons pas les traiter dans cet exemple, tout simplement parce que cela sort du cadre de ce petit tuto. Cependant, nous soulignons qu'il est fortement recommander de traiter les valeur extrêmes avant l'entrainement du modèle.
+
+
+
+
+```{r, message=FALSE, warning=FALSE}
+
+# Analyse de corrélation
+cancer |> DataExplorer::plot_correlation(
+  title = "Figure 4 : Matrice de corrélation")
+
+```
+
+
+**Note**:
+
+Relations très fortes (corrélation > 0.90):
+
+- perimeter_mean <-> radius_mean : 0.9977
+- area_mean <-> radius_mean : 0.9881
+- area_mean <-> perimeter_mean : 0.9872
+
+Ces trois variables décrivent directement la taille ou l’extension de la tumeur, ce qui explique leur corrélation quasi parfaite. Elles apportent une information redondante.
+
+
+Corrélations fortes avec les mesures de forme
+
+- concave.points_mean <-> radius_mean : 0.8170
+- concave.points_mean <-> perimeter_mean : 0.8464
+- concavity_mean <-> radius_mean : 0.6669
+- compactness_mean <-> radius_mean : 0.4923
+
+Les tumeurs plus grandes tendent aussi à présenter des concavités plus marquées. 
+
+
+
+
+
+### Effet de la multicolinéarité
+
+```{r, warning=FALSE}
+library(gtsummary)
+
+# Modèle logiqtique 
+logistic_model <- glm(diagnosis~., data = cancer, family = binomial())
+model_logistic <- logistic_model |> tbl_regression() |>  as_gt() 
+
+# Résultats
+table_format(model_logistic, title = "Table 3 : Résultats de régression logistique binaire (simple)")
+
+
+```
+
+
+### VIF
+
+```{r}
+# Inspecter notre modèle (VIF)
+car::vif(logistic_model) 
+
+```
+
+
+
+**Note** : 
+
+Les résultats montrent très clairement les effets nuisibles de la multicolinéarité sur une régression logistique. Plusieurs variables clés (radius_mean, perimeter_mean, area_mean, compactness_mean, concavity_mean, symmetry_mean, fractal_dimension_mean) présentent :
+
+- Des coefficients instables et difficilement interprétables
+- Des odds ratios extrêmement instables (valeurs très grandes ou très petites)
+- Des intervalles de confiance très larges, couvrant souvent des valeurs négatives et positives
+- Des p-values très élevées, suggérant un effet statistiquement non significatif.
+
+Ce comportement est typique d’un modèle fortement affecté par la multicolinéarité, où des variables corrélées se «volent» mutuellement l’information, rendant leurs effets individuels impossibles à isoler.
+
+
+
+
+### Préparation modèles
+
+```{r}
+
+# Librairie moderne pour le machine learning
+library(tidymodels) 
+
+# Split data 
+set.seed(1234)
+cancer_split <- initial_split(cancer, prop = 0.8, strata = diagnosis)
+cancer_train <- training(cancer_split)
+cancer_test <- testing(cancer_split)
+
+# Cross-validation
+set.seed(2345)
+cv <- vfold_cv(cancer_train, v=20)
+
+```
+
+
+
+### Régression logistique binaire (simple)
+
+```{r}
+
+train_logistic_model <- function(data, target, cv, data_split) {
+  
+  # Initialisation liste résultats
+  resultats <- list()
+  
+  # Metrics 
+  metrics <- metric_set(accuracy, roc_auc, precision, sensitivity, specificity)
+  
+  # Recette
+  log_rec <- recipe(as.formula(paste(target, "~ .")), data = data) |>
+    step_normalize(all_numeric_predictors())
+  
+  # Spécification du modèle
+  log_spec <- logistic_reg() |>
+    set_engine("glm")
+  
+  # Workflow
+  log_wf <- workflow() |> 
+    add_recipe(log_rec) |> 
+    add_model(log_spec)
+  
+  # Entraînement avec resampling
+  set.seed(234)
+  log_rs <- fit_resamples(
+    log_wf,
+    resamples = cv,
+    metrics = metrics
+  )
+  
+  ## Récupérer les métriques CV avec titre
+  resultats$cv_metrics <- collect_metrics(log_rs) |>
+    dplyr::select(-.config) |>
+    gt::gt() |>  
+    gt::tab_header(title = "Tableau 1 : Résultats de la validation croisée (modèle 1)")
+  
+  # Meilleur modèle selon la sensibilité
+  log_best <- select_best(log_rs, metric = "sensitivity")
+  
+  # Modèle final
+  log_final <- log_wf |>
+    finalize_workflow(log_best) |>
+    last_fit(split = data_split, metrics = metrics)
+  
+  # Résultats du modèle final avec titre
+  resultats$final_metrics <- log_final |>
+    collect_metrics() |>
+    dplyr::select(-.config) |>
+    gt::gt() |>  
+    gt::tab_header(title = "Tableau 2 : Résultats du modèle final (modèle 1)")
+  
+  # Matrice de confusion avec titre
+  resultats$confusion_matrix <- log_final |>
+    conf_mat_resampled() |>
+    gt::gt() |>  
+    gt::tab_header(title = "Tableau 3 : Matrice de confusion (modèle 1)")
+  
+  # Importance des variables 
+  log_fit <- log_final |> extract_fit_parsnip()
+  
+  importance <- broom::tidy(log_fit) |>
+    dplyr::filter(term != "(Intercept)") |>
+    dplyr::arrange(desc(abs(estimate)))
+  
+  resultats$variable_importance_plot <- importance |>
+    ggplot2::ggplot(ggplot2::aes(x = reorder(term, abs(estimate)), 
+                                 y = estimate, fill = estimate > 0)) +
+    ggplot2::geom_col(show.legend = FALSE) +
+    ggplot2::coord_flip() +
+    ggplot2::labs(title = "Graphique 4 : Importance des variables (modèle 1)",
+                  x = "Variables",
+                  y = "Coefficient estimé") +
+    ggplot2::theme_minimal()
+  
+  return(resultats)
+}
+
+
+# Résultats 
+log_res <- train_logistic_model(data = cancer_train, 
+                                target = "diagnosis", cv = cv,
+                                data_split = cancer_split)
+
+```
+
+
+```{r}
+
+table_format(log_res$cv_metrics, title = "Tableau 1 : Résultats de la validation croisée (modèle 1)")
+table_format(log_res$final_metrics, title = "Tableau 2 : Résultats du modèle final (modèle 1)")
+table_format(log_res$confusion_matrix, title = "Tableau 3 : Matrice de confusion (modèle 1)")
+
+
+```
+
+
+
+```{r}
+# Importance variable
+log_res$variable_importance_plot
+
+```
+
+
+
+**Note** : 
+
+Nous obtenons trois résultats :
+
+- les performances issues de l'entraînement (tableau 1),
+- les performances sur le jeu de test (tableau 2),
+- la matrice de confusion (tableau 3).
+
+Nous nous concentrons sur les tableaux 2 et 3.
+Dans le tableau 2, on constate que notre modèle détecte tous les cas positifs
+(sensitivity = 1), ce qui peut sembler excellent.
+
+Toutefois, si l’on examine le tableau 3, on observe que 4 patients réellement malades
+ont été classés comme négatifs. De plus, bien que le modèle identifie 100% des patients
+sains, la spécificité indiquée est de 0.90.
+
+Cette incohérence montre qu’il existe une vraie confusion dans la matrice de confusion. 
+
+Pourquoi cela ?
+
+La réponse se trouve plus haut dans nos analyses : il existe une forte multicolinéarité
+entre certaines variables du jeu de données. En conséquence, le modèle logistique devient instable et les résultats obtenus ne sont pas fiables. Si vous voulez la preuve, allons au chunck suivant.
+
+
+
+
+
+### Régression logistique binaire (avec filtrage corrélationnel)
+
+```{r}
+
+train_logistic_corr <- function(data, target, cv, data_split) {
+  
+  # Initialisation liste résultats
+  resultats <- list()
+  
+  # Metrics 
+  metrics <- metric_set(accuracy,roc_auc,precision, sensitivity,specificity)
+  
+  # Recette
+  log_rec <- recipe(as.formula(paste(target, "~ .")), 
+                    data = data) |>
+    step_normalize(all_numeric_predictors()) |> 
+    
+    # filtrage corrélationnel
+    step_corr(all_predictors(),threshold = 0.9) 
+  
+  # Spécification du modèle
+  log_spec <- logistic_reg() |>
+    set_engine("glm")
+  
+  # Workflow
+  log_wf <- workflow() |> 
+    add_recipe(log_rec) |> 
+    add_model(log_spec)
+  
+  # Entraînement avec resampling
+  set.seed(234)
+  log_rs <- fit_resamples(
+    log_wf,
+    resamples = cv,
+    metrics = metrics)
+  
+  # Récupérer les métriques CV avec titre
+  resultats$cv_metrics <- collect_metrics(log_rs) |>
+    dplyr::select(-.config) |>
+    gt() |>  tab_header("Tableau 1 : Résultats de la validation croisée (modèle 2)")
+  
+  # Meilleur modèle selon la sensibilité
+  log_best <- select_best(log_rs, metric = "sensitivity")
+  
+  # Modèle final
+  log_final <- log_wf |>
+    finalize_workflow(log_best) |>
+    last_fit(split = data_split, metrics = metrics)
+  
+  # Résultats du modèle final avec titre
+  resultats$final_metrics <- log_final |>
+    collect_metrics() |>
+    dplyr::select(-.config) |>
+    gt() |>  tab_header("Tableau 2 : Résultats du modèle final (modèle 2)")
+  
+  # Matrice de confusion avec titre
+  resultats$confusion_matrix <- log_final |>
+    conf_mat_resampled() |>
+    gt() |>  tab_header("Tableau 3 : Matrice de confusion (modèle 2)")
+  
+  # Importance des variables 
+  log_fit <- log_final |> extract_fit_parsnip()
+  
+  importance <- broom::tidy(log_fit) |>
+    dplyr::filter(term != "(Intercept)") |>
+    dplyr::arrange(desc(abs(estimate)))
+  
+  resultats$variable_importance_plot <- importance |>
+    ggplot2::ggplot(ggplot2::aes(x = reorder(term, abs(estimate)), 
+                                 y = estimate, fill = estimate > 0)) +
+    ggplot2::geom_col(show.legend = FALSE) +
+    ggplot2::coord_flip() +
+    ggplot2::labs(title = "Graphique 1 : Importance des variables (modèle 2)",
+                  x = "Variables",
+                  y = "Coefficient estimé") +
+    ggplot2::theme_minimal()
+  
+  return(resultats)
+}
+
+
+# Résutats du modèle logistic avec filtrage corrélationnel
+log_res_corr <- train_logistic_corr(data = cancer_train, 
+                                target = "diagnosis", cv = cv,
+                                data_split = cancer_split)
+
+```
+
+
+```{r}
+
+table_format(log_res_corr$cv_metrics, title = "Tableau 1 : Résultats de la validation croisée (modèle 2)")
+table_format(log_res_corr$final_metrics, title = "Tableau 2 : Résultats du modèle final (modèle 2)")
+table_format(log_res_corr$confusion_matrix, title = "Tableau 3 : Matrice de confusion (modèle 2)")
+
+```
+
+
+```{r}
+# Importance variable
+log_res_corr$variable_importance_plot
+
+```
+
+
+**Note**:
+
+En supprimant toutes les variables fortement corrélées (coefficient > 0,9), 
+on observe une meilleure stabilité du modèle et des prédictions plus précises que dans la version précédente. Cela augmente donc la confiance que l’on peut accorder au modèle. Toutefois, retirer ces variables comporte un risque : celui de perdre une partie de l’information initiale. D’un point de vue métier, il est donc important de se demander si cette suppression est réellement pertinente. Toutefois, ce modèle obtenu apparaît plus cohérent et plus fiable que le précédent.
+
+
+
+### Régression logistique binaire (avec réduction de dimension)
+
+```{r}
+
+train_logistic_pca <- function(data, target, cv, data_split) {
+  
+  # Initialisation liste résultats
+  resultats <- list()
+  
+  # Metrics
+  metrics <- metric_set(accuracy, roc_auc, precision, sensitivity, specificity)
+  
+  # Recette : normalisation + ACP
+  log_rec <- recipe(as.formula(paste(target, "~ .")), data = data) |>
+    step_normalize(all_numeric_predictors()) |>
+    
+    # conserve 95% de la variance 
+    step_pca(all_numeric_predictors(), threshold = 0.95) 
+  
+  # Spécification du modèle
+  log_spec <- logistic_reg() |>
+    set_engine("glm")
+  
+  # Workflow
+  log_wf <- workflow() |>
+    add_recipe(log_rec) |>
+    add_model(log_spec)
+  
+  # Entraînement avec resampling
+  set.seed(234)
+  log_rs <- fit_resamples(
+    log_wf,
+    resamples = cv,
+    metrics = metrics
+  )
+  
+  # Récupérer les métriques CV avec titre
+  resultats$cv_metrics <- collect_metrics(log_rs) |>
+    dplyr::select(-.config) |>
+    gt() |>  tab_header("Tableau 1 : Résultats de la validation croisée (modèle 3)")
+  
+  # Meilleur modèle selon la sensibilité
+  log_best <- select_best(log_rs, metric = "sensitivity")
+  
+  # Modèle final
+  log_final <- log_wf |>
+    finalize_workflow(log_best) |>
+    last_fit(split = data_split, metrics = metrics)
+  
+  # Résultats du modèle final avec titre
+  resultats$final_metrics <- log_final |>
+    collect_metrics() |>
+    dplyr::select(-.config) |>
+    gt() |>  tab_header("Tableau 2 : Résultats du modèle final (modèle 3)")
+  
+  # Matrice de confusion avec titre
+  resultats$confusion_matrix <- log_final |>
+    conf_mat_resampled() |>
+    gt() |>  tab_header("Tableau 3 : Matrice de confusion (modèle 3)")
+  
+  # Importance des variables 
+  log_fit <- log_final |> extract_fit_parsnip()
+  
+  importance <- broom::tidy(log_fit) |>
+    dplyr::filter(term != "(Intercept)") |>
+    dplyr::arrange(desc(abs(estimate)))
+  
+  resultats$variable_importance_plot <- importance |>
+    ggplot2::ggplot(ggplot2::aes(x = reorder(term, abs(estimate)), 
+                                 y = estimate, fill = estimate > 0)) +
+    ggplot2::geom_col(show.legend = FALSE) +
+    ggplot2::coord_flip() +
+    ggplot2::labs(title = "Graphique 1 : Importance des variables (modèle 3)",
+                  x = "Variables",
+                  y = "Coefficient estimé") +
+    ggplot2::theme_minimal()
+
+  
+  return(resultats)
+}
+
+# Modèle logistic avec ACP
+log_res_pca <- train_logistic_pca(data = cancer_train, 
+                                target = "diagnosis", cv = cv,
+                                data_split = cancer_split)
+
+```
+
+
+```{r}
+
+table_format(log_res_pca$cv_metrics, title = "Tableau 1 : Résultats de la validation croisée (modèle 3)")
+table_format(log_res_pca$final_metrics, title = "Tableau 2 : Résultats du modèle final (modèle 3)")
+table_format(log_res_pca$confusion_matrix, title = "Tableau 3 : Matrice de confusion (modèle 3)")
+
+
+```
+
+
+```{r}
+# Importance variable
+log_res_pca$variable_importance_plot
+
+```
+
+
+
+
+**Note**:
+
+On applique une décomposition en composantes principales sur toutes les variables numériques.Les nouvelles variables (composantes principales) sont orthogonales (non corrélées entre elles). On conserve autant de composantes que nécessaire pour expliquer 95% de la variance totale des données.
+
+On remarque que les résultats sont quasi identiques à ceux du modèle utilisant le filtrage corrélationnel, et restent nettement préférables à ceux du premier modèle.
+
+L’inconvénient est qu’il devient plus difficile d’interpréter les résultats. De plus, dans cet exemple, je ne montre pas réellement ce qui se passe en arrière-plan (je le ferai peut-être une autre fois).
+
+
+
+
+### Régression logistique binaire (avec combinaisons des variables)
+
+```{r}
+
+# Nuage de points
+cancer |> select(-diagnosis) |> 
+  DataExplorer::plot_scatterplot(by="radius_mean")
+
+
+```
+
+
+**Note**:
+
+On observe que la variable radius_mean est fortement corrélée avec les variables area_mean et perimeter_mean. Nous allons donc supprimer radius_mean pour éviter la redondance d'information.
+
+
+```{r}
+
+# Nuage de points après suppression de la variable radius_mean
+cancer |> select(-c(diagnosis, radius_mean)) |> 
+  DataExplorer::plot_scatterplot(by="area_mean")
+
+
+```
+
+**Note**:
+
+Après suppression de la variable radius_mean, une forte corrélation persiste entre area_mean et perimeter_mean. Nous allons donc construire une nouvelle variable égale à la moyenne de ces deux mesures. Il aurait été possible de le faire dès le premier modèle, mais l’objectif ici était de montrer, étape par étape, différentes façons de gérer le problème.
+
+
+```{r}
+
+# Nuage de points après construction de la variable
+cancer_subet <- cancer |> select(-radius_mean) |> 
+  mutate(area_perimeter_mean = area_mean + perimeter_mean /2) |>
+  select(-c(area_mean, perimeter_mean))
+
+cancer_subet |> select(-diagnosis) |> 
+  DataExplorer::plot_scatterplot(by="area_perimeter_mean")
+
+
+```
+
+
+**Note**: On observe désormais aucune corrélation très forte entre les données.
+
+
+
+```{r}
+
+# Split data 
+set.seed(1234)
+cancer_split_2 <- initial_split(cancer_subet, prop = 0.8, strata = diagnosis)
+cancer_train_2 <- training(cancer_split_2)
+cancer_test_2 <- testing(cancer_split_2)
+
+# Cross-validation
+set.seed(2345)
+cv_2 <- vfold_cv(cancer_train_2, v=20)
+
+
+```
+
+
+```{r}
+
+train_logistic_2 <- function(data, target, cv, data_split) {
+  
+  # Initialisation liste résultats
+  resultats <- list()
+  
+  # Metrics
+  metrics <- metric_set(accuracy, roc_auc, precision, sensitivity, specificity)
+  
+  # Recipe
+  log_rec <- recipe(as.formula(paste(target, "~ .")), data = data) |>
+    step_normalize(all_numeric_predictors())
+  
+  # Spécification du modèle
+  log_spec <- logistic_reg() |>
+    set_engine("glm")
+  
+  # Workflow
+  log_wf <- workflow() |>
+    add_recipe(log_rec) |>
+    add_model(log_spec)
+  
+  # Entraînement avec resampling
+  set.seed(234)
+  log_rs <- fit_resamples(
+    log_wf,
+    resamples = cv,
+    metrics = metrics
+  )
+  
+  # Récupérer les métriques CV avec titre
+  resultats$cv_metrics <- collect_metrics(log_rs) |>
+    dplyr::select(-.config) |>
+    gt() |>  tab_header("Tableau 1 : Résultats de la validation croisée (modèle 4)")
+  
+  # Meilleur modèle selon la sensibilité
+  log_best <- select_best(log_rs, metric = "sensitivity")
+  
+  # Modèle final
+  log_final <- log_wf |>
+    finalize_workflow(log_best) |>
+    last_fit(split = data_split, metrics = metrics)
+  
+  # Résultats du modèle final avec titre
+  resultats$final_metrics <- log_final |>
+    collect_metrics() |>
+    dplyr::select(-.config) |>
+    gt() |>  tab_header("Tableau 2 : Résultats du modèle final (modèle 4)")
+  
+  # Matrice de confusion avec titre
+  resultats$confusion_matrix <- log_final |>
+    conf_mat_resampled() |>
+    gt() |>  tab_header("Tableau 3 : Matrice de confusion (modèle 4)")
+  
+  # Importance des variables 
+  log_fit <- log_final |> extract_fit_parsnip()
+  
+  importance <- broom::tidy(log_fit) |>
+    dplyr::filter(term != "(Intercept)") |>
+    dplyr::arrange(desc(abs(estimate)))
+  
+  resultats$variable_importance_plot <- importance |>
+    ggplot2::ggplot(ggplot2::aes(x = reorder(term, abs(estimate)), 
+                                 y = estimate, fill = estimate > 0)) +
+    ggplot2::geom_col(show.legend = FALSE) +
+    ggplot2::coord_flip() +
+    ggplot2::labs(title = "Graphique 1 : Importance des variables (modèle 4)",
+                  x = "Variables",
+                  y = "Coefficient estimé") +
+    ggplot2::theme_minimal()
+  
+  
+  return(resultats)
+}
+
+
+# Modèle logistic 2
+log_res_2 <- train_logistic_2(data = cancer_train_2, 
+                                target = "diagnosis", cv = cv_2,
+                                data_split = cancer_split_2)
+
+```
+
+
+```{r}
+
+table_format(log_res_2$cv_metrics, title = "Tableau 1 : Résultats de la validation croisée (modèle 4)")
+table_format(log_res_2$final_metrics, title = "Tableau 2 : Résultats du modèle final (modèle 4)")
+table_format(log_res_2$confusion_matrix, title = "Tableau 3 : Matrice de confusion (modèle 4)")
+
+```
+
+
+```{r}
+# Importance variable
+log_res_2$variable_importance_plot
+
+```
+
+
+
+**Note**:
+
+Après la suppression de la variable radius_mean et la création de la variable area_perimeter_mean, on constate que notre modèle est globalement performant et inspire confiance par rapport à notre tout premier modèle.
+
+
+
+### Comparaison des résultats
+
+#### Résultats test (modèle 2, 3 et 4)
+
+```{r}
+
+# Comparaison des modèles 
+table_format(log_res_corr$final_metrics, title = "Tableau 2 : Résultats du modèle final (modèle 2)")
+table_format(log_res_pca$final_metrics, title = "Tableau 2 : Résultats du modèle final (modèle 3)")
+table_format(log_res_2$final_metrics, title = "Tableau 2 : Résultats du modèle final (modèle 4)")
+
+
+```
+
+
+
+
+#### Matrice de confusion (modèle 2, 3 et 4)
+
+```{r}
+
+table_format(log_res_corr$confusion_matrix,title = "Tableau 3 : Matrice de confusion (modèle 2)")
+table_format(log_res_pca$confusion_matrix,title = "Tableau 3 : Matrice de confusion (modèle 3)")
+table_format(log_res_2$confusion_matrix,title = "Tableau 3 : Matrice de confusion (modèle 4)")
+
+```
+
+
+
+### Conclusion
+
+Dans ce mini-tutoriel, notre objectif était de montrer comment réduire l’effet de la multicolinéarité dans un modèle en utilisant des méthodes simples. Plusieurs approches ont été testées, et l’on constate que toutes les méthodes appliquées ont produit des résultats plus stables et plus fiables que notre modèle de référence (modèle 1).
+
+D’autres méthodes peuvent également être utilisées pour traiter ce problème, mais comme je le dis souvent : il vaut mieux appliquer une méthode simple, efficace et compréhensible dont vous pouvez expliquer le fonctionnement et les limites plutôt que d’utiliser des techniques plus sophistiquées que vous ne maîtrisez pas. J’espère que ce petit tutoriel vous sera utile.
+
+
+
+
+
+
+
+
+
+
+

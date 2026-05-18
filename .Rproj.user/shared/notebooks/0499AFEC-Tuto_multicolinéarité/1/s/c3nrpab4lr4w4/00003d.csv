@@ -1,0 +1,4 @@
+"0","# Description de la variable cible "
+"0","sjPlot::plot_frq(cancer$diagnosis, geom.size = 0.5, "
+"0","                 geom.colors = ""darkgray"",axis.title = ""cancer du sein"", "
+"0","                 title = ""Figure 2 : Distribution de la variable cible"") "

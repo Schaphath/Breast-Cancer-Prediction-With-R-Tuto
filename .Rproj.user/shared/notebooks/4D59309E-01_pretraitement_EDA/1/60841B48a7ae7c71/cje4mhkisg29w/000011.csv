@@ -1,0 +1,5 @@
+"0","#================#"
+"0","#  Predictions   #  "
+"0","#================#"
+"0","prdict <- random_final |> collect_predictions()"
+"0","prdict"

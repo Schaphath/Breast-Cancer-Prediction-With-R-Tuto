@@ -1,0 +1,5 @@
+"0",""
+"0","# Les 10 premières lignes "
+"0","cancer_des <- cancer |> head(10) |> gt()  "
+"0","table_format(cancer_des, "
+"0","             title = ""Tableau 1 : Jeu de données (N=569)"") "

@@ -1,0 +1,8 @@
+"0","# Recodage de la variable cible & et sélection de caractéristique"
+"0","cancer <- cancer |> "
+"0","  tibble() |> "
+"0","  select(ends_with(""mean""), diagnosis) |> "
+"0","  mutate(diagnosis = ifelse(cancer$diagnosis==""M"",1,0),  "
+"0","         across(diagnosis, as.factor)) "
+"0",""
+"0",""

@@ -1,0 +1,3 @@
+"0","# Sélection des variables représentant les moyennes"
+"0","cancer_mean <- cancer |> select(ends_with(""mean""), diagnosis)"
+"0",""

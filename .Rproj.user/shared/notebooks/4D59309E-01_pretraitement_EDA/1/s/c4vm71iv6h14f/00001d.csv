@@ -1,0 +1,3 @@
+"0","scatterPlots(cancer_mean, vars = colnames(cancer_subset[1:5]), "
+"0","             target = ""diagnosis"", color = ""red"")"
+"0",""

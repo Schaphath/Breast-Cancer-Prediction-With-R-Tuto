@@ -1,0 +1,19 @@
+### Quelles sont les conséquences ?
+
+Lorsque deux (ou plusieurs) variables explicatives d’un modèle sont corrélées, on dit que le modèle souffre de multicolinéarité. Les conséquences de cette situation sont faciles à comprendre à l’aide de la figure 1. Celle-ci présente deux cas de figure :
+
+-   À gauche, les variables X1 et X2 sont faiblement corrélées
+
+-   À droite, les variables X1 et X2 sont fortement corrélées
+
+Lorsque deux variables sont fortement associées, l’intersection de leur diagramme de Venne est importante : elles partagent une grande partie de leur information. Ainsi, l’information indépendante disponible pour estimer individuellement chaque coefficient devient très faible. Cette pauvreté d’information se traduit par une **augmentation du niveau d’incertitude**, qui est correctement captée par une hausse de l’erreur-type des coefficients.
+
+En d’autres termes, lorsqu’on développe un modèle, l’objectif est d’estimer l’effet propre de chaque variable indépendante. Cependant, en présence de multicolinéarité, certaines variables partagent la même information (zone grise de l’image B) qu’il devient difficile de distinguer leur contribution respective.
+
+Si vous étiez à la place du modèle, à quelle variable attribueriez-vous l’effet observé : X1 ou X2 ? Difficile de choisir n'est pas ? L’incertitude est trop grande.
+
+Eh bien, le modèle ressent exactement la même difficulté. Il tente alors d’intégrer les deux variables, mais comme elles apportent une information redondante, cela **augmente l’incertitude dans l’estimation des paramètres**.
+
+Pour aller plus loin consultez ce [lien](https://www.ibm.com/fr-fr/think/topics/multicollinearity#:~:text=La%20multicolin%C3%A9arit%C3%A9%20emp%C3%AAche%20les%20mod%C3%A8les,mod%C3%A8les%20et%20en%20les%20surajustant.) .
+
+![Figure 1 : Régression multiple en présence de collinéarité. Les cercles représentent la variation dans les variables explicatives. La régression multiple calcule les coefficients de régression en ignorant la variation commune des variables explicatives, soit l’intersection du diagramme de Venne (*Image tirée du live de Vincent Arel-Bundock, Analyse causale et méthodes quantitatives*).](images/clipboard-1264118019.png)

@@ -1,0 +1,6 @@
+"0","# méthode classique "
+"0","cancer |> is.na() |> sum()"
+"1","[1]"
+"1"," 0"
+"1","
+"

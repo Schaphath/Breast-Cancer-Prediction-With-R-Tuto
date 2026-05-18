@@ -1,0 +1,565 @@
+---
+title: "Prediction du cancer de sein"
+author: "schaphathkouk@gmail.com"
+format: html
+editor: visual
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(message = FALSE, warning = FALSE)
+
+```
+
+
+```{r}
+#===========#
+# Packages  #
+#===========#
+library(DataExplorer)
+library(tidyverse)
+library(flextable)
+library(brulee)
+library(visdat)
+library(naniar)
+library(here)
+library(dlookr)
+library(gt)
+
+```
+
+
+## Importation des données
+
+```{r, message=FALSE, warning=FALSE}
+
+# Lien  
+lien <- "C:/Users/LENOVO/Documents/Projets_ML/Cancer_du_sein"
+
+# Dataset 
+cancer <- read.csv(paste(lien, "data/initial/cancer.csv", sep = "/"), 
+                   header = TRUE, sep = ",")
+
+# Première lignes du dataset 
+head(cancer, 10) |> gt()
+
+```
+
+```{r}
+str(cancer) # 569 obs et 33 variables 
+
+```
+
+```{r}
+
+# Suppression des colonnes Id et X : Nouvelle dimension {569,31}
+cancer <- cancer %>% select(-c(id, X))
+
+```
+
+```{r}
+
+# Recoder la variable cible 
+cancer$diagnosis <- ifelse(cancer$diagnosis=="M",1,0)
+cancer$diagnosis <- as.factor(cancer$diagnosis)
+
+# Doublons dans le dataset ? 
+cancer_dupliced <- duplicated(cancer) # Aucun doublon 
+paste("Nombre de ligne unique", sum(cancer_dupliced=="FALSE"), "lignes", sep =" ")
+
+```
+
+
+```{r}
+# Graphique NA 
+cancer %>% naniar::gg_miss_var()
+
+```
+
+**Note** : 
+
+- Le jeu de données comporte 569 lignes et 30 colonnes. 
+- Deux colonnes, Id et X, ont été identifiées comme non pertinentes et supprimées.
+- La variable cible diagnosis a été recodée {"B" = 0, "M" = 1}. 
+- Aucun doublon n’a été détecté. 
+- Aucune donnée manquante détectée.
+
+
+
+## EDA
+
+```{r}
+# 
+sjPlot::plot_frq(cancer$diagnosis, geom.size = 0.5, 
+                 geom.colors = "darkgray",axis.title = "cancer du sein")
+
+```
+
+```{r}
+# Sélection des variables représentant les moyennes
+cancer_mean <- cancer |> select(ends_with("mean"), diagnosis)
+
+```
+
+
+```{r, message=FALSE, warning=FALSE}
+# Histogramme 
+plot_histogram(cancer_mean)
+
+```
+
+```{r, message=FALSE, warning=FALSE}
+# Diagnostique des variables numériques
+cancer_mean |> diagnose_numeric() |> gt()
+
+```
+**Note** :
+
+La majorité des variables sont bien centrées (moyenne proche de la médiane), ce qui indique des distributions globalement régulières. Cependant, certaines mesures géométriques comme l’aire, le rayon et le périmètre présentent des valeurs très élevées par rapport au reste, ce qui génère de nombreux outliers. De même, les indicateurs de forme (compacité, concavité, points concaves, symétrie, fractale) montrent une forte variabilité et plusieurs cas atypiques. Ces anomalies peuvent refléter des tumeurs particulièrement grandes ou irrégulières, mais elles pourraient aussi signaler des erreurs de mesure ou des cas rares. Les variables comme texture et smoothness sont plus stables et homogènes.
+
+
+```{r}
+# 
+index_zero <- which(cancer_mean$concavity_mean==0)
+
+cancer_clean <- cancer_mean[-index_zero, ]
+
+```
+
+
+```{r, message=FALSE, warning=FALSE}
+# Correlation 
+cancer_clean |>  plot_correlate()
+
+```
+
+```{r}
+# Selectionner tous les prédicteurs
+cancer_subset <- cancer_mean |> select(-diagnosis)
+
+```
+
+
+```{r}
+scatterPlots(cancer_mean, vars = colnames(cancer_subset[1:5]), 
+             target = "diagnosis", color = "red")
+
+```
+
+```{r}
+
+# cancer_mean <- cancer_mean |> mutate(
+#   radius_perimeter = radius_mean + perimeter_mean, 
+#   radius_perimeter_mean = (radius_mean + perimeter_mean)/2
+# )
+# 
+# 
+# cancer_clean <- 
+#   cancer_mean |> select(-c(radius_mean, perimeter_mean, area_mean))
+
+```
+
+
+
+```{r}
+scatterPlots(cancer_mean, vars = colnames(cancer_subset[6:10]), 
+             target = "diagnosis", color = "red")
+
+```
+
+
+
+## COnstruction du modèle 
+
+```{r}
+
+#==================#
+#  Sample dataset  #
+#==================#
+library(tidymodels)
+
+# Split data into train and test set 
+set.seed(1234)
+cancer_split <- initial_split(cancer_mean, strata = diagnosis)
+cancer_train <- training(cancer_split)
+cancer_test <- testing(cancer_split)
+
+# Bootstrape method
+
+set.seed(2345)
+cancer_cv <- vfold_cv(cancer_train, v=20)
+
+cancer_cv
+
+```
+
+```{r}
+#========#
+# Recipe #
+#========#
+model_rec <- recipe(diagnosis~., data = cancer_train) |>
+  step_normalize(all_numeric_predictors()) |> 
+  step_corr(all_predictors(), threshold = 0.8) |> 
+  step_nzv(all_predictors())
+
+
+prep_rec <- prep(model_rec)
+cancer_train_bake <- bake(prep_rec, new_data = cancer_train)
+
+```
+
+```{r}
+#=======================#
+#  Model specification  #
+#=======================#
+random_spec <- rand_forest(mtry = tune(), min_n = tune(), trees = tune())|>
+  set_engine("ranger") |> 
+  set_mode("classification")
+  
+
+random_wf <- workflow() |> 
+  add_recipe(model_rec) |> 
+  add_model(random_spec)
+
+random_wf
+
+```
+
+
+
+```{r}
+#==================#
+#  Fitting modele  #
+#==================#
+library(finetune)
+  
+doParallel::registerDoParallel()
+
+set.seed(234)
+random_rs <- tune_race_anova(
+  random_wf, 
+  cancer_cv, 
+  grid = 10, 
+  metrics = metric_set(sensitivity), 
+  control = control_race(verbose_elim = TRUE)
+)
+
+```
+
+```{r}
+random_rs |> autoplot()
+
+```
+
+```{r}
+#==============#
+# Models plots #
+#==============#
+plot_race(random_rs)
+
+```
+
+```{r}
+#=================#
+# Show best model #
+#=================#
+show_best(random_rs)
+
+```
+
+```{r}
+#===============================#
+#  Final fitting & evaluation   #
+#===============================#
+
+cancer_metrics <- metric_set(accuracy, sensitivity, specificity, precision,
+                             roc_auc)
+
+random_best <- random_rs |> select_best(metric = "sensitivity")
+
+random_final <- random_wf |> finalize_workflow(random_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+```
+
+```{r}
+#============#
+#  Metrics   #
+#============#
+random_metrics <- random_final |> collect_metrics() |> flextable()
+random_metrics
+
+```
+
+```{r}
+#================#
+#  Predictions   #  
+#================#
+predict <- random_final |> collect_predictions()
+predict
+
+```
+
+```{r}
+#===================#
+# Confusion matrix  #
+#===================#
+random_final |> conf_mat_resampled() |> flextable()
+
+
+```
+
+
+
+
+## Xgboost
+
+
+```{r}
+#=======================#
+#  Model specification  #
+#=======================#
+xgboost_spec <- boost_tree(trees = tune(), min_n = tune(), mtry = tune(),
+                            tree_depth = tune(), learn_rate = tune()) |> 
+  set_mode("classification") |> 
+  set_engine("xgboost")
+  
+
+xgboost_wf <- workflow() |> 
+  add_recipe(model_rec) |> 
+  add_model(xgboost_spec)
+
+xgboost_wf
+
+```
+
+
+```{r}
+#==================#
+#  Fitting modele  #
+#==================#
+library(finetune)
+library(xgboost)
+
+doParallel::registerDoParallel()
+
+set.seed(234)
+xgboost_rs <- tune_race_anova(
+  xgboost_wf, 
+  cancer_cv, 
+  grid = 10, 
+  metrics = metric_set(sensitivity), 
+  control = control_race(verbose_elim = TRUE)
+)
+
+```
+
+
+```{r}
+xgboost_rs |> autoplot()
+
+```
+
+
+```{r}
+#==============#
+# Models plots #
+#==============#
+plot_race(xgboost_rs)
+
+```
+
+
+```{r}
+#=================#
+# Show best model #
+#=================#
+show_best(xgboost_rs)
+
+```
+
+
+```{r}
+#===============================#
+#  Final fitting & evaluation   #
+#===============================# 
+xgboost_best <- xgboost_rs |> select_best(metric = "sensitivity")
+
+xgboost_final <- xgboost_wf |> finalize_workflow(xgboost_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+```
+
+
+```{r}
+#============#
+#  Metrics   #
+#============#
+xgboost_metrics <- xgboost_final |> collect_metrics() |> flextable()
+xgboost_metrics 
+
+```
+
+
+```{r}
+#================#
+#  Predictions   #  
+#================#
+xgboost_final |> collect_predictions() 
+
+```
+
+
+```{r}
+#===================#
+# Confusion matrix  #
+#===================#
+xgboost_final |> conf_mat_resampled()
+
+```
+
+
+
+
+## Multiple loyers perceptrons
+
+```{r}
+
+# Spécifier le modèle
+mlp_rec <- recipe(diagnosis ~ ., data = cancer_train) |> 
+  step_nzv(all_predictors()) |> 
+  step_normalize(all_numeric_predictors()) |> 
+  step_corr(all_numeric_predictors(), threshold = 0.8)
+
+mlp_rec
+
+```
+
+
+```{r}
+
+mlp_spec <- mlp(
+  hidden_units = tune(),    # Nombre de neurones dans la couche cachée
+  dropout = tune(),         # Taux de dropout pour éviter le surapprentissage
+  epochs = 200,             # Augmenté pour meilleure convergence
+  learn_rate = tune(),      # Taux d'apprentissage
+  activation = "relu") |> 
+  set_engine("brulee") |>  
+  set_mode("classification")
+
+
+
+# ============================================================================
+# 4. WORKFLOW - COMBINAISON RECIPE + MODÈLE
+# ============================================================================
+
+mlp_wf <- workflow()  |> 
+  add_recipe(mlp_rec) |> 
+  add_model(mlp_spec)
+
+mlp_wf
+
+```
+
+```{r}
+# ============================================================================
+# 5. GRILLE D'HYPERPARAMÈTRES
+# ============================================================================
+
+# Option A : Grille aléatoire (plus flexible)
+set.seed(345)
+mlp_grid <- grid_latin_hypercube(
+  hidden_units(range = c(10, 30)),
+  dropout(range = c(0.1, 0.4)),
+  learn_rate(range = c(-3, -1)),
+  size = 20  
+)
+
+
+
+# Visualiser la grille
+mlp_grid %>% 
+  ggplot(aes(x = hidden_units, y = learn_rate, color = hidden_units, 
+             size = dropout))+
+  geom_point(alpha = 0.7) +
+  scale_color_viridis_c() +
+  theme_minimal() +
+  labs(title = "Grille d'hyperparamètres MLP")
+
+```
+
+
+```{r}
+
+# ============================================================================
+# 7. TUNING AVEC RACING (OPTIMISÉ)
+# ============================================================================
+
+set.seed(456)
+mlp_rs <- tune_race_anova(
+  object = mlp_wf,
+  resamples = cancer_cv,
+  grid = mlp_grid,
+  metrics = cancer_metrics,  
+  control = control_race(
+    verbose_elim = TRUE,
+    save_pred = TRUE
+  )
+)
+
+```
+
+```{r}
+#==============#
+# Models plots #
+#==============#
+plot_race(mlp_rs)
+
+```
+
+```{r}
+# Vérifier les résultats
+show_best(mlp_rs, metric = "sensitivity")
+```
+
+```{r}
+
+mlp_best <- mlp_rs |> select_best(metric = "sensitivity")
+mlp_final <- mlp_wf |> finalize_workflow(mlp_best) |> 
+  last_fit(split = cancer_split, metrics = cancer_metrics)
+
+```
+
+
+```{r}
+#============#
+#  Metrics   #
+#============#
+mlp_metrics <- mlp_final |> collect_metrics() |> flextable()
+mlp_metrics
+
+```
+
+```{r}
+#================#
+#  Predictions   #  
+#================#
+mlp_final |> collect_predictions() 
+
+```
+
+```{r}
+#===================#
+# Confusion matrix  #
+#===================#
+mlp_final |> conf_mat_resampled()
+
+```
+
+
+
+```{r}
+# Comparaison des modèles 
+random_metrics ; xgboost_metrics ; mlp_metrics
+
+```
+

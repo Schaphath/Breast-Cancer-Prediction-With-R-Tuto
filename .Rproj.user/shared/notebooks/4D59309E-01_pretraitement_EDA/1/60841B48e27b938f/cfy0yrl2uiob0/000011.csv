@@ -1,0 +1,2 @@
+"0","# Diagnostique des variables numériques"
+"0","cancer_mean |> diagnose_numeric() |> gt()"

@@ -1,0 +1,8 @@
+"0",""
+"0","# Nuage de points après construction de la variable"
+"0","cancer_subet <- cancer |> select(-radius_mean) |> "
+"0","  mutate(area_perimeter_mean = area_mean + perimeter_mean /2) |>"
+"0","  select(-c(area_mean, perimeter_mean))"
+"0",""
+"0","cancer_subet |> select(-diagnosis) |> "
+"0","  DataExplorer::plot_scatterplot(by=""area_perimeter_mean"")"

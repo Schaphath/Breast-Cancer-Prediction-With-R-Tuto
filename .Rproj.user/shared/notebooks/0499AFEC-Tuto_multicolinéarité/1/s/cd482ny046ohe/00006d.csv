@@ -1,0 +1,6 @@
+"0",""
+"0","# Diagnostique numérique "
+"0","library(gt)"
+"0","cancer_diag <- cancer |> dlookr::diagnose_numeric() |> gt()"
+"0",""
+"0","table_format(cancer_diag, title = ""Tableau 2 : Description des caractéristiques numériques"")"

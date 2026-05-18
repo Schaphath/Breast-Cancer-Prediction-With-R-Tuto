@@ -1,0 +1,6 @@
+"0",""
+"0","# Boxplots"
+"0","cancer |> "
+"0","  DataExplorer::plot_boxplot(by=""diagnosis"", "
+"0","  title = ""Figur 3 : Distribution des caractéristque selon la variale cible"" )"
+"0",""

@@ -1,0 +1,3 @@
+"0","# Selectionner tous les prédicteurs"
+"0","cancer_subset <- cancer_mean |> select(-diagnosis)"
+"0",""

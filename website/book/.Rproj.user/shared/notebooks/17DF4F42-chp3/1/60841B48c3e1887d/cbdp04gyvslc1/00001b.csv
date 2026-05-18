@@ -1,0 +1,6 @@
+"0","#=================#"
+"0","# Show best model #"
+"0","#=================#"
+"0","random_best <- show_best(random_rs) |> select(-.config) |>  gt()"
+"0",""
+"0","table_format(random_best, title = ""Tableau 1 : Meilleur modèle lors de la CV - rf_model"")"
